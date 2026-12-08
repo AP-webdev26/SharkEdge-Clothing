@@ -62,13 +62,13 @@ export default function RunwayCarousel({
   const [isDragging, setIsDragging] = useState(false);
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);
   const [isInsideStage, setIsInsideStage] = useState(false);
-  const [radius, setRadius] = useState(400);
+  const [isMobile, setIsMobile] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const lastWheelAtRef = useRef(0);
   const suppressClickRef = useRef(false);
 
-  // Mouse parallax motion values
+  // Desktop-only mouse parallax motion values
   const parallaxX = useMotionValue(0);
   const parallaxY = useMotionValue(0);
   const smoothParallaxX = useSpring(parallaxX, { stiffness: 140, damping: 22 });
@@ -82,15 +82,30 @@ export default function RunwayCarousel({
   const watermarkDragX = useTransform(smoothDragX, [-320, 320], [-52, 52]);
 
   useEffect(() => {
-    const updateRadius = () => {
-      setRadius(window.innerWidth < 640 ? 250 : 400);
+    const mobileQuery = window.matchMedia("(max-width: 768px)");
+    const rafId = window.requestAnimationFrame(() => {
+      setIsMobile(mobileQuery.matches);
+    });
+
+    const handleChange = (event: MediaQueryListEvent) => {
+      setIsMobile(event.matches);
     };
-    updateRadius();
-    window.addEventListener("resize", updateRadius);
-    return () => window.removeEventListener("resize", updateRadius);
+
+    mobileQuery.addEventListener("change", handleChange);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      mobileQuery.removeEventListener("change", handleChange);
+    };
   }, []);
 
+  const radius = isMobile ? 240 : 400;
+
   useEffect(() => {
+    if (isMobile) {
+      onStageCursorChange({ active: false, mode: "default" });
+      return;
+    }
+
     const mode = isDragging
       ? "drag"
       : hoveredIndex !== null
@@ -100,7 +115,7 @@ export default function RunwayCarousel({
       active: isInsideStage,
       mode,
     });
-  }, [hoveredIndex, isDragging, isInsideStage, onStageCursorChange]);
+  }, [hoveredIndex, isDragging, isInsideStage, isMobile, onStageCursorChange]);
 
   const autoplayPaused =
     !isAutoPlaying || prefersReducedMotion || isDragging || hoveredIndex !== null;
@@ -114,7 +129,7 @@ export default function RunwayCarousel({
   }, [autoplayPaused, onStep]);
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType === "touch" || !stageRef.current) return;
+    if (isMobile || event.pointerType === "touch" || !stageRef.current) return;
     setIsInsideStage(true);
 
     if (!prefersReducedMotion) {
@@ -128,8 +143,10 @@ export default function RunwayCarousel({
     setIsInsideStage(false);
     setHoveredIndex(null);
     setIsDragging(false);
-    parallaxX.set(0);
-    parallaxY.set(0);
+    if (!isMobile) {
+      parallaxX.set(0);
+      parallaxY.set(0);
+    }
   }
 
   function handleWheel(event: WheelEvent<HTMLDivElement>) {
@@ -160,7 +177,7 @@ export default function RunwayCarousel({
     _event: MouseEvent | globalThis.PointerEvent | TouchEvent,
     info: PanInfo,
   ) {
-    if (prefersReducedMotion) return;
+    if (prefersReducedMotion || isMobile) return;
     dragOffsetX.set(info.offset.x);
   }
 
@@ -169,7 +186,9 @@ export default function RunwayCarousel({
     info: PanInfo,
   ) {
     setIsDragging(false);
-    dragOffsetX.set(0);
+    if (!isMobile) {
+      dragOffsetX.set(0);
+    }
     if (info.offset.x < -38 || info.velocity.x < -240) {
       onStep(1);
     } else if (info.offset.x > 38 || info.velocity.x > 240) {
@@ -190,13 +209,15 @@ export default function RunwayCarousel({
     }
   }
 
+  const disable3DTilt = prefersReducedMotion || isMobile;
+
   return (
     <div
       ref={stageRef}
       tabIndex={0}
       onPointerMove={handlePointerMove}
       onPointerDown={(event) => {
-        if (event.pointerType !== "touch") setIsDragging(true);
+        if (!isMobile && event.pointerType !== "touch") setIsDragging(true);
       }}
       onPointerUp={() => setIsDragging(false)}
       onPointerLeave={handlePointerLeave}
@@ -218,16 +239,16 @@ export default function RunwayCarousel({
         className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(circle_at_50%_46%,#FFFFFF_0%,rgba(255,255,255,0.72)_24%,transparent_58%)]"
       />
 
-      {/* Massive Outlined Background Typography with Drag Parallax */}
+      {/* Massive Outlined Background Typography (Static on mobile for 60fps, drag parallax on desktop) */}
       <motion.div
         aria-hidden="true"
         style={
-          prefersReducedMotion
-            ? undefined
-            : { x: watermarkDragX }
+          disable3DTilt
+            ? { transform: "translateZ(0)" }
+            : { x: watermarkDragX, willChange: "transform" }
         }
         animate={
-          prefersReducedMotion
+          disable3DTilt
             ? undefined
             : {
                 translateX: `${-((virtualIndex % TOTAL) * 1.8)}%`,
@@ -256,15 +277,20 @@ export default function RunwayCarousel({
         onDragStart={handleDragStart}
         onDrag={handleDrag}
         onDragEnd={handleDragEnd}
-        style={{ perspective: "1200px" }}
+        style={{
+          perspective: "1200px",
+          transform: "translateZ(0)",
+          willChange: "transform",
+        }}
         className="relative z-10 flex w-full flex-1 items-center justify-center"
       >
-        {/* Mouse Parallax Tilt Container */}
+        {/* Mouse Parallax Tilt Container (Disabled on Mobile) */}
         <motion.div
           style={{
-            rotateX: prefersReducedMotion ? 0 : tiltX,
-            rotateY: prefersReducedMotion ? 0 : tiltY,
+            rotateX: disable3DTilt ? 0 : tiltX,
+            rotateY: disable3DTilt ? 0 : tiltY,
             transformStyle: "preserve-3d",
+            willChange: "transform",
           }}
           className="relative flex h-full w-full items-center justify-center"
         >
@@ -284,7 +310,10 @@ export default function RunwayCarousel({
                     mass: 0.9,
                   }
             }
-            style={{ transformStyle: "preserve-3d" }}
+            style={{
+              transformStyle: "preserve-3d",
+              willChange: "transform",
+            }}
             className="relative flex h-[230px] w-[180px] items-center justify-center sm:h-[320px] sm:w-[250px] lg:h-[380px] lg:w-[290px]"
           >
             {PRODUCTS.map((product, index) => {
@@ -297,7 +326,14 @@ export default function RunwayCarousel({
                 !isActive && isHovered ? baseScale + 0.08 : baseScale;
               const targetY = dist === 0 ? 0 : dist === 1 ? -22 : -46;
               const targetOpacity = dist === 0 ? 1 : dist === 1 ? 0.76 : 0.32;
-              const targetBlur = dist === 0 ? 0 : dist === 1 ? 1 : 3;
+
+              // Blur only on desktop (md+); completely removed on mobile for 60fps
+              const desktopBlurClass =
+                dist === 0
+                  ? "blur-none"
+                  : dist === 1
+                    ? "md:blur-[1.5px]"
+                    : "md:blur-[3px]";
 
               return (
                 <motion.div
@@ -305,18 +341,19 @@ export default function RunwayCarousel({
                   style={{
                     transform: `rotateY(${index * STEP_ANGLE}deg) translateZ(${radius}px)`,
                     transformStyle: "preserve-3d",
+                    willChange: "transform",
                   }}
                   className="absolute inset-0 flex flex-col items-center justify-center"
                 >
-                  {/* Tooltip for hovered inactive item */}
+                  {/* Tooltip for hovered inactive item (Desktop only) */}
                   <AnimatePresence>
-                    {!isActive && isHovered ? (
+                    {!isMobile && !isActive && isHovered ? (
                       <motion.div
                         initial={{ opacity: 0, y: 6, scale: 0.92 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 4, scale: 0.92 }}
                         transition={{ duration: 0.14 }}
-                        className="pointer-events-none absolute -top-10 z-30 whitespace-nowrap rounded-full border border-black/10 bg-white/95 px-3 py-1 font-mono text-[10px] font-semibold tracking-widest text-[#111111] uppercase shadow-md backdrop-blur-md"
+                        className="pointer-events-none absolute -top-10 z-30 whitespace-nowrap rounded-full border border-black/10 bg-white/95 px-3 py-1 font-mono text-[10px] font-semibold tracking-widest text-[#111111] uppercase shadow-md md:backdrop-blur-md"
                       >
                         {product.name}
                       </motion.div>
@@ -332,7 +369,7 @@ export default function RunwayCarousel({
                     }
                     aria-current={isActive ? "true" : undefined}
                     onPointerEnter={(event) => {
-                      if (event.pointerType === "touch") return;
+                      if (isMobile || event.pointerType === "touch") return;
                       setHoveredIndex(index);
                     }}
                     onPointerLeave={() => {
@@ -347,20 +384,27 @@ export default function RunwayCarousel({
                       }
                     }}
                     animate={{
-                      y: prefersReducedMotion ? 0 : targetY,
+                      y: prefersReducedMotion || isMobile ? 0 : targetY,
                       scale: hoverScale,
                       opacity: targetOpacity,
-                      filter: `blur(${targetBlur}px)`,
                     }}
                     transition={{
                       type: "spring",
                       stiffness: 270,
                       damping: 26,
                     }}
-                    className="relative flex h-full w-full items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF3B30] md:cursor-none"
+                    style={{
+                      transform: "translateZ(0)",
+                      willChange: "transform",
+                    }}
+                    className={`relative flex h-full w-full items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF3B30] md:cursor-none ${desktopBlurClass}`}
                   >
                     <div
                       ref={isActive ? activeImageRef : undefined}
+                      style={{
+                        transform: "translateZ(0)",
+                        willChange: "transform",
+                      }}
                       className="relative h-full w-full"
                     >
                       <Image
@@ -370,19 +414,32 @@ export default function RunwayCarousel({
                         draggable={false}
                         priority={index < 3}
                         sizes="(max-width: 639px) 180px, (max-width: 1023px) 250px, 290px"
-                        className={`object-contain transition-all duration-300 ${
+                        style={{
+                          transform: "translateZ(0)",
+                          willChange: "transform",
+                        }}
+                        className={`object-contain ${
                           isActive
-                            ? "drop-shadow-[0_34px_42px_rgba(17,17,17,0.3)]"
-                            : "drop-shadow-[0_14px_20px_rgba(17,17,17,0.14)]"
+                            ? "md:drop-shadow-[0_34px_42px_rgba(17,17,17,0.3)]"
+                            : "md:drop-shadow-[0_14px_20px_rgba(17,17,17,0.14)]"
                         }`}
                       />
                     </div>
                   </motion.button>
 
-                  {/* Pronounced Multi-Layer Realistic Ground Shadow */}
+                  {/* Lightweight box-shadow disc on mobile; studio umbra/penumbra on desktop */}
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none flex w-full flex-col items-center"
+                    className={`pointer-events-none mt-2 h-2.5 w-1/2 rounded-full bg-black/15 transition-opacity duration-200 md:hidden ${
+                      isActive
+                        ? "opacity-90 shadow-[0_6px_16px_rgba(17,17,17,0.18)]"
+                        : "opacity-30"
+                    }`}
+                  />
+
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none hidden w-full flex-col items-center md:flex"
                   >
                     <div
                       className={`h-3.5 rounded-full blur-md transition-all duration-300 ${
@@ -408,7 +465,7 @@ export default function RunwayCarousel({
 
       {/* Modern Editorial Carousel Pagination (01 - 06) */}
       <div className="relative z-20 mb-4 flex w-full max-w-md items-center gap-3 px-6 sm:mb-6">
-        <div className="flex w-full items-center gap-3 rounded-full border border-black/10 bg-white/85 px-4 py-2 shadow-sm backdrop-blur-md">
+        <div className="flex w-full items-center gap-3 rounded-full border border-black/10 bg-white/95 px-4 py-2 shadow-sm md:bg-white/85 md:backdrop-blur-md">
           <button
             type="button"
             onClick={() => setIsAutoPlaying((prev) => !prev)}

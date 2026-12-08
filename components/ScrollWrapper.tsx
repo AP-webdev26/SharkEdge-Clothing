@@ -6,6 +6,7 @@ import {
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
+  useSpring,
   useTransform,
 } from "framer-motion";
 import IntroScreen from "@/components/IntroScreen";
@@ -15,7 +16,25 @@ export default function ScrollWrapper() {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const [introFinished, setIntroFinished] = useState(false);
   const [carouselRevealed, setCarouselRevealed] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const scrollTrackRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const mobileQuery = window.matchMedia("(max-width: 768px)");
+    const rafId = window.requestAnimationFrame(() => {
+      setIsMobile(mobileQuery.matches);
+    });
+
+    const handleChange = (event: MediaQueryListEvent) => {
+      setIsMobile(event.matches);
+    };
+
+    mobileQuery.addEventListener("change", handleChange);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      mobileQuery.removeEventListener("change", handleChange);
+    };
+  }, []);
 
   // Always start at scroll 0 and lock scroll during the intro preloader
   useEffect(() => {
@@ -41,18 +60,32 @@ export default function ScrollWrapper() {
     offset: ["start start", "end end"],
   });
 
-  useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    setCarouselRevealed(latest >= 0.45);
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 160,
+    damping: 28,
+    mass: 0.3,
   });
 
-  // Scroll DOWN (0 -> 1): Intro moves up & fades out; Carousel slides up into view
-  const introY = useTransform(scrollYProgress, [0, 1], ["0%", "-38%"]);
-  const introOpacity = useTransform(scrollYProgress, [0, 0.55], [1, 0]);
-  const introScale = useTransform(scrollYProgress, [0, 0.7], [1, 0.94]);
+  const activeProgress = isMobile ? scrollYProgress : smoothProgress;
 
-  const carouselY = useTransform(scrollYProgress, [0, 1], ["100%", "0%"]);
-  const carouselOpacity = useTransform(scrollYProgress, [0.1, 0.8], [0, 1]);
-  const carouselScale = useTransform(scrollYProgress, [0.1, 1], [0.96, 1]);
+  useMotionValueEvent(scrollYProgress, "change", (latest) => {
+    const next = latest >= 0.45;
+    setCarouselRevealed((prev) => (prev === next ? prev : next));
+  });
+
+  // On mobile: pure GPU translateY only (no scale/opacity multi-pass repaints)
+  // On desktop: smooth parallax + scale + opacity fade
+  const introY = useTransform(
+    activeProgress,
+    [0, 1],
+    isMobile ? ["0%", "-100%"] : ["0%", "-38%"],
+  );
+  const introOpacity = useTransform(activeProgress, [0, 0.55], [1, 0]);
+  const introScale = useTransform(activeProgress, [0, 0.7], [1, 0.94]);
+
+  const carouselY = useTransform(activeProgress, [0, 1], ["100%", "0%"]);
+  const carouselOpacity = useTransform(activeProgress, [0.1, 0.8], [0, 1]);
+  const carouselScale = useTransform(activeProgress, [0.1, 1], [0.96, 1]);
 
   const handleIntroComplete = useCallback(() => {
     setIntroFinished(true);
@@ -73,13 +106,23 @@ export default function ScrollWrapper() {
   return (
     <div ref={scrollTrackRef} className="relative h-[200vh] w-full bg-[#F2F0EB]">
       <div className="sticky top-0 h-screen w-screen overflow-hidden bg-[#F2F0EB]">
-        {/* Intro Layer (Plays every reload at scroll 0, moves up & fades out on scroll DOWN) */}
+        {/* Intro Layer */}
         <motion.div
-          style={{
-            y: introY,
-            opacity: introOpacity,
-            scale: introScale,
-          }}
+          style={
+            isMobile
+              ? {
+                  y: introY,
+                  transform: "translateZ(0)",
+                  willChange: "transform",
+                }
+              : {
+                  y: introY,
+                  opacity: introOpacity,
+                  scale: introScale,
+                  transform: "translateZ(0)",
+                  willChange: "transform",
+                }
+          }
           className={`absolute inset-0 z-20 ${
             carouselRevealed ? "pointer-events-none" : "pointer-events-auto"
           }`}
@@ -91,13 +134,23 @@ export default function ScrollWrapper() {
           />
         </motion.div>
 
-        {/* Outfit Carousel Layer (Hidden below at 100%, slides up into view on scroll DOWN) */}
+        {/* Outfit Carousel Layer */}
         <motion.div
-          style={{
-            y: carouselY,
-            opacity: carouselOpacity,
-            scale: carouselScale,
-          }}
+          style={
+            isMobile
+              ? {
+                  y: carouselY,
+                  transform: "translateZ(0)",
+                  willChange: "transform",
+                }
+              : {
+                  y: carouselY,
+                  opacity: carouselOpacity,
+                  scale: carouselScale,
+                  transform: "translateZ(0)",
+                  willChange: "transform",
+                }
+          }
           className={`absolute inset-0 ${
             introFinished && carouselRevealed
               ? "pointer-events-auto z-30"

@@ -1,22 +1,34 @@
 "use client";
 
-import { motion, type MotionValue } from "framer-motion";
+import { useEffect, useState } from "react";
+import { motion, useMotionValue, useSpring } from "framer-motion";
 
 export type CursorMode = "default" | "hover" | "drag" | "add";
 
 interface CustomCursorProps {
   visible: boolean;
   mode: CursorMode;
-  x: MotionValue<number>;
-  y: MotionValue<number>;
 }
 
-export default function CustomCursor({
-  visible,
-  mode,
-  x,
-  y,
-}: CustomCursorProps) {
+function DesktopCustomCursor({ visible, mode }: CustomCursorProps) {
+  const rawX = useMotionValue(-120);
+  const rawY = useMotionValue(-120);
+  const x = useSpring(rawX, { stiffness: 380, damping: 28 });
+  const y = useSpring(rawY, { stiffness: 380, damping: 28 });
+
+  useEffect(() => {
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      rawX.set(event.clientX);
+      rawY.set(event.clientY);
+    };
+
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+    };
+  }, [rawX, rawY]);
+
   if (!visible) return null;
 
   const isDrag = mode === "drag";
@@ -34,6 +46,7 @@ export default function CustomCursor({
         y,
         translateX: "-50%",
         translateY: "-50%",
+        willChange: "transform",
       }}
       animate={{
         scale: isAdd ? 1.18 : isDrag ? 0.92 : isHover ? 1.1 : 0.85,
@@ -64,4 +77,31 @@ export default function CustomCursor({
       </span>
     </motion.div>
   );
+}
+
+export default function CustomCursor({ visible, mode }: CustomCursorProps) {
+  const [isDesktopPointer, setIsDesktopPointer] = useState(false);
+
+  useEffect(() => {
+    const coarseQuery = window.matchMedia("(pointer: coarse)");
+    if (coarseQuery.matches) return;
+
+    const rafId = window.requestAnimationFrame(() => {
+      setIsDesktopPointer(true);
+    });
+
+    const handleChange = (event: MediaQueryListEvent) => {
+      setIsDesktopPointer(!event.matches);
+    };
+
+    coarseQuery.addEventListener("change", handleChange);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      coarseQuery.removeEventListener("change", handleChange);
+    };
+  }, []);
+
+  if (!isDesktopPointer) return null;
+
+  return <DesktopCustomCursor visible={visible} mode={mode} />;
 }

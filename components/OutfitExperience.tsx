@@ -1,13 +1,8 @@
 "use client";
 
-import { useCallback, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useRef, useState } from "react";
 import Image from "next/image";
-import {
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  useSpring,
-} from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import RunwayCarousel from "@/components/RunwayCarousel";
 import RightPanel, { type GarmentSize } from "@/components/RightPanel";
@@ -47,11 +42,6 @@ export default function OutfitExperience() {
   const cartButtonRef = useRef<HTMLButtonElement>(null);
   const activeImageRef = useRef<HTMLDivElement>(null);
   const flightCounterRef = useRef(0);
-
-  const rawCursorX = useMotionValue(-120);
-  const rawCursorY = useMotionValue(-120);
-  const cursorX = useSpring(rawCursorX, { stiffness: 380, damping: 28 });
-  const cursorY = useSpring(rawCursorY, { stiffness: 380, damping: 28 });
 
   const activeIndex = ((virtualIndex % TOTAL) + TOTAL) % TOTAL;
   const activeProduct = PRODUCTS[activeIndex];
@@ -134,12 +124,6 @@ export default function OutfitExperience() {
     setCartItems((prev) => prev.filter((item) => item.key !== key));
   }, []);
 
-  function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType === "touch" || prefersReducedMotion) return;
-    rawCursorX.set(event.clientX);
-    rawCursorY.set(event.clientY);
-  }
-
   const totalCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const cursorVisible =
     !prefersReducedMotion && !isCartOpen && (stageCursor.active || isAddHovered);
@@ -147,19 +131,13 @@ export default function OutfitExperience() {
 
   return (
     <div
-      onPointerMove={handlePointerMove}
       onPointerLeave={() => {
         setStageCursor({ active: false, mode: "default" });
         setIsAddHovered(false);
       }}
       className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#F2F0EB] text-[#111111] md:flex-row"
     >
-      <CustomCursor
-        visible={cursorVisible}
-        mode={cursorMode}
-        x={cursorX}
-        y={cursorY}
-      />
+      <CustomCursor visible={cursorVisible} mode={cursorMode} />
 
       <Navbar
         cartCount={totalCount}

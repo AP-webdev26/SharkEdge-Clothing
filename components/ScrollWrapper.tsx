@@ -69,23 +69,30 @@ export default function ScrollWrapper() {
   const activeProgress = isMobile ? scrollYProgress : smoothProgress;
 
   useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    const next = latest >= 0.45;
+    const next = latest >= 0.25;
     setCarouselRevealed((prev) => (prev === next ? prev : next));
   });
 
-  // On mobile: pure GPU translateY only (no scale/opacity multi-pass repaints)
-  // On desktop: smooth parallax + scale + opacity fade
+  // Mobile uses only y and opacity (no scale); desktop keeps subtle scale parallax
   const introY = useTransform(
     activeProgress,
     [0, 1],
     isMobile ? ["0%", "-100%"] : ["0%", "-38%"],
   );
   const introOpacity = useTransform(activeProgress, [0, 0.55], [1, 0]);
-  const introScale = useTransform(activeProgress, [0, 0.7], [1, 0.94]);
+  const introScale = useTransform(
+    activeProgress,
+    [0, 0.7],
+    isMobile ? [1, 1] : [1, 0.94],
+  );
 
   const carouselY = useTransform(activeProgress, [0, 1], ["100%", "0%"]);
-  const carouselOpacity = useTransform(activeProgress, [0.1, 0.8], [0, 1]);
-  const carouselScale = useTransform(activeProgress, [0.1, 1], [0.96, 1]);
+  const carouselOpacity = useTransform(activeProgress, [0.05, 0.45], [0, 1]);
+  const carouselScale = useTransform(
+    activeProgress,
+    [0.1, 1],
+    isMobile ? [1, 1] : [0.96, 1],
+  );
 
   const handleIntroComplete = useCallback(() => {
     setIntroFinished(true);
@@ -104,27 +111,24 @@ export default function ScrollWrapper() {
   }
 
   return (
-    <div ref={scrollTrackRef} className="relative h-[200vh] w-full bg-[#F2F0EB]">
-      <div className="sticky top-0 h-screen w-screen overflow-hidden bg-[#F2F0EB]">
+    <div
+      ref={scrollTrackRef}
+      className="relative h-[200dvh] w-full bg-[#F2F0EB]"
+    >
+      <div className="sticky top-0 h-[100dvh] w-full overflow-hidden bg-[#F2F0EB]">
         {/* Intro Layer */}
         <motion.div
-          style={
-            isMobile
-              ? {
-                  y: introY,
-                  transform: "translateZ(0)",
-                  willChange: "transform",
-                }
-              : {
-                  y: introY,
-                  opacity: introOpacity,
-                  scale: introScale,
-                  transform: "translateZ(0)",
-                  willChange: "transform",
-                }
-          }
-          className={`absolute inset-0 z-20 ${
-            carouselRevealed ? "pointer-events-none" : "pointer-events-auto"
+          style={{
+            y: introY,
+            opacity: introOpacity,
+            scale: introScale,
+            transform: "translateZ(0)",
+            willChange: "transform",
+          }}
+          className={`absolute inset-0 ${
+            carouselRevealed
+              ? "pointer-events-none z-10"
+              : "pointer-events-auto z-20"
           }`}
         >
           <IntroScreen
@@ -136,22 +140,14 @@ export default function ScrollWrapper() {
 
         {/* Outfit Carousel Layer */}
         <motion.div
-          style={
-            isMobile
-              ? {
-                  y: carouselY,
-                  transform: "translateZ(0)",
-                  willChange: "transform",
-                }
-              : {
-                  y: carouselY,
-                  opacity: carouselOpacity,
-                  scale: carouselScale,
-                  transform: "translateZ(0)",
-                  willChange: "transform",
-                }
-          }
-          className={`absolute inset-0 ${
+          style={{
+            y: carouselY,
+            opacity: carouselOpacity,
+            scale: carouselScale,
+            transform: "translateZ(0)",
+            willChange: "transform",
+          }}
+          className={`absolute inset-0 min-h-[100dvh] ${
             introFinished && carouselRevealed
               ? "pointer-events-auto z-30"
               : "pointer-events-none z-10"

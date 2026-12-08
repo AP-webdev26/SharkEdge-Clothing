@@ -56,7 +56,7 @@ export default function IntroScreen({
   return (
     <section
       aria-label="Shark Edge Intro"
-      className="studio-floor-grid relative flex h-screen w-screen flex-col items-center justify-center overflow-hidden bg-[#F2F0EB] text-[#111111] select-none"
+      className="studio-floor-grid relative flex h-[100dvh] w-full flex-col items-center justify-center overflow-hidden bg-[#F2F0EB] text-[#111111] select-none"
     >
       {/* Subtle Studio Radial Vignette */}
       <div

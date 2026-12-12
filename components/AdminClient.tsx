@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -10,17 +10,20 @@ import {
   Check,
   Eye,
   IndianRupee,
+  Megaphone,
   Package,
   Pencil,
   Plus,
   RefreshCw,
   RotateCcw,
   ShoppingBag,
+  Tag,
   Trash2,
   X,
 } from "lucide-react";
 import ProductFormModal from "@/components/ProductFormModal";
 import type { Product } from "@/lib/products";
+import { useCouponStore } from "@/lib/useCouponStore";
 import {
   useOrderStore,
   type OrderProgressStatus,
@@ -29,6 +32,10 @@ import {
   useProductStore,
   type NewProductInput,
 } from "@/lib/useProductStore";
+import {
+  useSettingsStore,
+  type AnnouncementColor,
+} from "@/lib/useSettingsStore";
 
 interface MockOrder {
   id: string;
@@ -95,6 +102,34 @@ const MOCK_ORDERS: MockOrder[] = [
   },
 ];
 
+type AdminTab = "catalog" | "settings" | "promotions";
+
+const ANNOUNCEMENT_COLORS: {
+  id: AnnouncementColor;
+  label: string;
+  swatchClass: string;
+  previewClass: string;
+}[] = [
+  {
+    id: "black",
+    label: "Black",
+    swatchClass: "bg-[#111111]",
+    previewClass: "bg-[#111111] text-white",
+  },
+  {
+    id: "orange",
+    label: "Orange",
+    swatchClass: "bg-[#FF5A1F]",
+    previewClass: "bg-[#FF5A1F] text-white",
+  },
+  {
+    id: "red",
+    label: "Red",
+    swatchClass: "bg-[#FF3B30]",
+    previewClass: "bg-[#FF3B30] text-white",
+  },
+];
+
 export default function AdminClient() {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const products = useProductStore((state) => state.products);
@@ -105,6 +140,34 @@ export default function AdminClient() {
   const resetCatalog = useProductStore((state) => state.resetCatalog);
   const storeOrders = useOrderStore((state) => state.orders);
   const updateOrderStatus = useOrderStore((state) => state.updateOrderStatus);
+
+  // Store Settings (Announcement Bar)
+  const announcementText = useSettingsStore((state) => state.announcementText);
+  const isAnnouncementVisible = useSettingsStore(
+    (state) => state.isAnnouncementVisible,
+  );
+  const announcementBgColor = useSettingsStore(
+    (state) => state.announcementBgColor,
+  );
+  const setAnnouncementText = useSettingsStore(
+    (state) => state.setAnnouncementText,
+  );
+  const setAnnouncementVisible = useSettingsStore(
+    (state) => state.setAnnouncementVisible,
+  );
+  const setAnnouncementBgColor = useSettingsStore(
+    (state) => state.setAnnouncementBgColor,
+  );
+
+  // Promotions (Coupons)
+  const coupons = useCouponStore((state) => state.coupons);
+  const addCoupon = useCouponStore((state) => state.addCoupon);
+  const toggleCoupon = useCouponStore((state) => state.toggleCoupon);
+  const deleteCoupon = useCouponStore((state) => state.deleteCoupon);
+
+  const [activeTab, setActiveTab] = useState<AdminTab>("catalog");
+  const [newCouponCode, setNewCouponCode] = useState("");
+  const [newCouponDiscount, setNewCouponDiscount] = useState("15");
 
   const combinedOrders: (MockOrder & {
     fulfillmentStatus?: OrderProgressStatus;
@@ -199,7 +262,19 @@ export default function AdminClient() {
     setRestockedIds((prev) => ({ ...prev, [productId]: true }));
   }
 
+  function handleCreateCoupon(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleaned = newCouponCode.trim().toUpperCase();
+    const discountNum = Number(newCouponDiscount);
+    if (!cleaned || !Number.isFinite(discountNum) || discountNum <= 0) return;
+    addCoupon(cleaned, discountNum);
+    setNewCouponCode("");
+    setNewCouponDiscount("15");
+    showToast(`Coupon "${cleaned}" (${Math.round(discountNum)}% off) saved.`);
+  }
+
   const liveLowStockCount = products.filter((item) => item.stock < 5).length;
+  const activeCouponCount = coupons.filter((c) => c.isActive).length;
 
   return (
     <main className="mx-auto max-w-7xl px-6 py-10 sm:px-8 lg:py-12">
@@ -274,6 +349,46 @@ export default function AdminClient() {
         ) : null}
       </AnimatePresence>
 
+      {/* Admin Navigation Tabs */}
+      <div
+        role="tablist"
+        aria-label="Admin management sections"
+        className="mt-7 flex gap-6 overflow-x-auto border-b border-black/10"
+      >
+        {(
+          [
+            { id: "catalog", label: `Catalog & Orders (${products.length})` },
+            { id: "settings", label: "Store Settings" },
+            { id: "promotions", label: `Promotions (${activeCouponCount} Active)` },
+          ] as { id: AdminTab; label: string }[]
+        ).map((tab) => {
+          const selected = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              id={`admin-tab-${tab.id}`}
+              aria-selected={selected}
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative min-h-11 shrink-0 cursor-pointer px-1 pb-3 font-mono text-xs font-bold tracking-[0.2em] uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F] ${
+                selected
+                  ? "text-[#FF5A1F] after:absolute after:inset-x-0 after:bottom-0 after:border-b-[3px] after:border-[#FF5A1F]"
+                  : "text-[#6B6B6B] hover:text-[#111111]"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Tab 1: Catalog & Orders */}
+      <div
+        role="tabpanel"
+        aria-labelledby="admin-tab-catalog"
+        hidden={activeTab !== "catalog"}
+      >
       {/* Overview Cards */}
       <section
         aria-label="Key store metrics"
@@ -610,6 +725,277 @@ export default function AdminClient() {
           </table>
         </div>
       </section>
+      </div>
+
+      {/* Tab 2: Store Settings (Announcement Bar) */}
+      <div
+        role="tabpanel"
+        aria-labelledby="admin-tab-settings"
+        hidden={activeTab !== "settings"}
+        className="mt-8"
+      >
+        <section className="rounded-3xl border border-black/10 bg-white p-6 shadow-sm sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/10 pb-5">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#FF5A1F]/12 text-[#FF5A1F]">
+                <Megaphone className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="font-display text-2xl font-bold tracking-tight uppercase italic">
+                  Global Announcement Bar
+                </h2>
+                <p className="font-mono text-xs text-[#6B6B6B]">
+                  Live banner rendered above the Navbar across the entire site
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <span
+                id="announcement-switch-label"
+                className="font-mono text-xs font-bold tracking-wider uppercase"
+              >
+                {isAnnouncementVisible ? "Visible: ON" : "Visible: OFF"}
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isAnnouncementVisible}
+                aria-labelledby="announcement-switch-label"
+                onClick={() => setAnnouncementVisible(!isAnnouncementVisible)}
+                className={`relative inline-flex h-7 w-13 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F] ${
+                  isAnnouncementVisible ? "bg-[#FF5A1F]" : "bg-black/20"
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
+                    isAnnouncementVisible ? "translate-x-7" : "translate-x-1"
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-col gap-6">
+            <div className="flex flex-col gap-2">
+              <label
+                htmlFor="admin-announcement-text"
+                className="font-mono text-xs font-bold tracking-[0.18em] uppercase"
+              >
+                Announcement Message
+              </label>
+              <input
+                id="admin-announcement-text"
+                type="text"
+                value={announcementText}
+                onChange={(e) => setAnnouncementText(e.target.value)}
+                placeholder="LIMITED DROP '26 LIVE NOW — FREE SHIPPING OVER ₹1,999"
+                className="min-h-12 w-full rounded-xl border border-black/15 bg-[#F7F6F3] px-4 py-3 text-sm text-[#111111] focus:border-[#FF5A1F] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <p className="mb-3 font-mono text-xs font-bold tracking-[0.18em] uppercase">
+                Background Color
+              </p>
+              <div className="flex flex-wrap gap-3">
+                {ANNOUNCEMENT_COLORS.map((colorOpt) => {
+                  const selected = announcementBgColor === colorOpt.id;
+                  return (
+                    <button
+                      key={colorOpt.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setAnnouncementBgColor(colorOpt.id)}
+                      className={`inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-4 py-2 font-mono text-xs font-bold tracking-wider uppercase transition-colors ${
+                        selected
+                          ? "border-[#111111] bg-[#111111] text-white"
+                          : "border-black/15 bg-[#F2F0EB]/60 text-[#111111] hover:border-[#111111]"
+                      }`}
+                    >
+                      <span
+                        className={`h-4 w-4 rounded-full border border-white/40 ${colorOpt.swatchClass}`}
+                        aria-hidden="true"
+                      />
+                      <span>{colorOpt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-2 font-mono text-[11px] font-bold tracking-[0.18em] text-[#6B6B6B] uppercase">
+                Live Preview
+              </p>
+              {isAnnouncementVisible && announcementText.trim() ? (
+                <div
+                  className={`flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2 text-center font-mono text-[11px] font-bold tracking-[0.18em] uppercase ${
+                    ANNOUNCEMENT_COLORS.find(
+                      (c) => c.id === announcementBgColor,
+                    )?.previewClass ?? "bg-[#111111] text-white"
+                  }`}
+                >
+                  <Megaphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{announcementText}</span>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-black/20 bg-[#F2F0EB]/50 px-4 py-3 text-center font-mono text-xs text-[#6B6B6B]">
+                  Announcement Bar is currently hidden.
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Tab 3: Promotions (Coupons) */}
+      <div
+        role="tabpanel"
+        aria-labelledby="admin-tab-promotions"
+        hidden={activeTab !== "promotions"}
+        className="mt-8"
+      >
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
+          {/* Create Coupon Form */}
+          <section className="rounded-3xl border border-black/10 bg-white p-6 shadow-sm sm:p-7">
+            <div className="flex items-center gap-3 border-b border-black/10 pb-4">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#FF5A1F]/12 text-[#FF5A1F]">
+                <Tag className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="font-display text-2xl font-bold uppercase italic">
+                  Create Coupon
+                </h2>
+                <p className="font-mono text-[11px] text-[#6B6B6B]">
+                  Usable immediately in Cart &amp; Checkout
+                </p>
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleCreateCoupon}
+              className="mt-5 flex flex-col gap-4"
+            >
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="admin-coupon-code"
+                  className="font-mono text-xs font-bold tracking-wider uppercase"
+                >
+                  Coupon Code
+                </label>
+                <input
+                  id="admin-coupon-code"
+                  type="text"
+                  required
+                  placeholder="DROP25"
+                  value={newCouponCode}
+                  onChange={(e) => setNewCouponCode(e.target.value.toUpperCase())}
+                  className="min-h-11 w-full rounded-xl border border-black/15 bg-[#F7F6F3] px-3.5 py-2.5 font-mono text-sm font-bold text-[#111111] uppercase focus:border-[#FF5A1F] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="admin-coupon-discount"
+                  className="font-mono text-xs font-bold tracking-wider uppercase"
+                >
+                  Discount (%)
+                </label>
+                <input
+                  id="admin-coupon-discount"
+                  type="number"
+                  min={1}
+                  max={90}
+                  required
+                  value={newCouponDiscount}
+                  onChange={(e) => setNewCouponDiscount(e.target.value)}
+                  className="min-h-11 w-full rounded-xl border border-black/15 bg-[#F7F6F3] px-3.5 py-2.5 font-mono text-sm text-[#111111] focus:border-[#FF5A1F] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="mt-1 inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#FF5A1F] px-5 py-2.5 font-mono text-xs font-bold tracking-[0.2em] text-white uppercase shadow-[0_10px_24px_rgba(255,90,31,0.28)] transition-colors hover:bg-[#e54b12]"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>Add Coupon</span>
+              </button>
+            </form>
+          </section>
+
+          {/* Coupons List */}
+          <section className="rounded-3xl border border-black/10 bg-white p-6 shadow-sm sm:p-8">
+            <div className="flex items-center justify-between border-b border-black/10 pb-4">
+              <div>
+                <h2 className="font-display text-2xl font-bold uppercase italic">
+                  Active &amp; Archived Coupons
+                </h2>
+                <p className="font-mono text-xs text-[#6B6B6B]">
+                  Toggle codes ON/OFF without redeploying
+                </p>
+              </div>
+              <span className="rounded-full bg-[#F2F0EB] px-3 py-1 font-mono text-[11px] font-bold uppercase">
+                {coupons.length} Codes
+              </span>
+            </div>
+
+            <ul className="mt-5 flex flex-col gap-3">
+              {coupons.map((coupon) => (
+                <li
+                  key={coupon.code}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-black/10 bg-[#F2F0EB]/55 p-4"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <span className="rounded-xl border border-black/10 bg-white px-3.5 py-2 font-mono text-sm font-bold tracking-widest text-[#111111]">
+                      {coupon.code}
+                    </span>
+                    <div>
+                      <p className="font-mono text-sm font-bold text-[#FF5A1F]">
+                        {coupon.discountPercent}% OFF
+                      </p>
+                      <p className="font-mono text-[11px] text-[#6B6B6B]">
+                        {coupon.isActive ? "Active on storefront" : "Paused"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={coupon.isActive}
+                      aria-label={`Toggle coupon ${coupon.code}`}
+                      onClick={() => toggleCoupon(coupon.code)}
+                      className={`relative inline-flex h-7 w-13 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                        coupon.isActive ? "bg-[#FF5A1F]" : "bg-black/20"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
+                          coupon.isActive ? "translate-x-7" : "translate-x-1"
+                        }`}
+                      />
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-label={`Delete coupon ${coupon.code}`}
+                      onClick={() => {
+                        deleteCoupon(coupon.code);
+                        showToast(`Deleted coupon "${coupon.code}".`);
+                      }}
+                      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-[#FF3B30]/25 bg-white text-[#FF3B30] transition-colors hover:bg-[#FF3B30] hover:text-white"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </div>
 
       {/* Add / Edit Product Modal */}
       <ProductFormModal

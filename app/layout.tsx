@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Oswald } from "next/font/google";
+import AnnouncementBar from "@/components/AnnouncementBar";
 import CartDrawer from "@/components/CartDrawer";
 import ProductStoreHydrator from "@/components/ProductStoreHydrator";
 import "./globals.css";
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="bg-[#F2F0EB] text-[#111111] font-sans antialiased">
         <ProductStoreHydrator />
+        <AnnouncementBar />
         {children}
         <CartDrawer />
       </body>

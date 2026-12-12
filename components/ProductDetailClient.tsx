@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -17,9 +17,11 @@ import {
   Star,
   ThumbsUp,
 } from "lucide-react";
+import RecentlyViewedSection from "@/components/RecentlyViewedSection";
 import type { Product, ProductSize } from "@/lib/products";
 import { useCartStore } from "@/lib/store";
 import { useProductStore } from "@/lib/useProductStore";
+import { useRecentlyViewedStore } from "@/lib/useRecentlyViewedStore";
 
 const DETAIL_SIZES: ProductSize[] = ["S", "M", "L", "XL"];
 
@@ -123,6 +125,9 @@ export default function ProductDetailClient({
   );
   const hasHydrated = useProductStore((state) => state.hasHydrated);
   const product = storeProduct ?? (hasHydrated ? undefined : fallbackProduct);
+  const addViewedProduct = useRecentlyViewedStore(
+    (state) => state.addViewedProduct,
+  );
 
   const addItem = useCartStore((state) => state.addItem);
   const openCart = useCartStore((state) => state.openCart);
@@ -139,6 +144,12 @@ export default function ProductDetailClient({
   const magY = useMotionValue(0);
   const smoothMagX = useSpring(magX, { stiffness: 220, damping: 16 });
   const smoothMagY = useSpring(magY, { stiffness: 220, damping: 16 });
+
+  useEffect(() => {
+    if (product?.id) {
+      addViewedProduct(product.id);
+    }
+  }, [addViewedProduct, product?.id]);
 
   if (!product) {
     return (
@@ -668,6 +679,9 @@ export default function ProductDetailClient({
           </div>
         </div>
       </section>
+
+      {/* Recently Viewed Products */}
+      <RecentlyViewedSection className="mt-14" />
     </main>
   );
 }

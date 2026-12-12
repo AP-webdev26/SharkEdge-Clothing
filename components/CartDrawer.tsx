@@ -1,8 +1,9 @@
 "use client";
 
+import { useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Minus, Plus, Trash2, X } from "lucide-react";
+import { Minus, Plus, Tag, Trash2, X } from "lucide-react";
 import {
   Drawer,
   DrawerClose,
@@ -13,6 +14,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { useCartStore } from "@/lib/store";
+import { useCouponStore } from "@/lib/useCouponStore";
 
 export default function CartDrawer() {
   const items = useCartStore((state) => state.items);
@@ -22,6 +24,46 @@ export default function CartDrawer() {
   const setCartOpen = useCartStore((state) => state.setCartOpen);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const removeItem = useCartStore((state) => state.removeItem);
+  const appliedCouponCode = useCartStore((state) => state.appliedCouponCode);
+  const applyCouponCode = useCartStore((state) => state.applyCouponCode);
+
+  const coupons = useCouponStore((state) => state.coupons);
+
+  const [couponInput, setCouponInput] = useState("");
+  const [couponFeedback, setCouponFeedback] = useState<{
+    type: "idle" | "success" | "error";
+    message: string;
+  }>({ type: "idle", message: "" });
+
+  const activeCoupon = appliedCouponCode
+    ? coupons.find((c) => c.code === appliedCouponCode && c.isActive)
+    : undefined;
+  const discountAmount = activeCoupon
+    ? Math.round((totalPrice * activeCoupon.discountPercent) / 100)
+    : 0;
+  const finalTotal = Math.max(0, totalPrice - discountAmount);
+
+  function handleApplyCoupon(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const normalized = couponInput.trim().toUpperCase();
+    if (!normalized) return;
+
+    const match = coupons.find((c) => c.code === normalized && c.isActive);
+    if (!match) {
+      setCouponFeedback({
+        type: "error",
+        message: "Invalid or expired coupon code.",
+      });
+      return;
+    }
+
+    applyCouponCode(match.code);
+    setCouponInput("");
+    setCouponFeedback({
+      type: "success",
+      message: `${match.code} applied — ${match.discountPercent}% off!`,
+    });
+  }
 
   return (
     <Drawer
@@ -153,13 +195,84 @@ export default function CartDrawer() {
         </div>
 
         <DrawerFooter className="border-t border-black/10 bg-[#F2F0EB]/65">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold tracking-[0.25em] text-[#6B6B6B] uppercase">
-              Total
-            </span>
-            <span className="font-mono text-2xl font-bold text-[#111111]">
-              ₹{totalPrice.toLocaleString("en-IN")}
-            </span>
+          {/* Apply Coupon */}
+          {items.length > 0 ? (
+            <div className="flex flex-col gap-2 border-b border-black/10 pb-3">
+              <form onSubmit={handleApplyCoupon} className="flex gap-2">
+                <label htmlFor="drawer-coupon-input" className="sr-only">
+                  Apply Coupon Code
+                </label>
+                <input
+                  id="drawer-coupon-input"
+                  type="text"
+                  value={couponInput}
+                  onChange={(e) => {
+                    setCouponInput(e.target.value);
+                    if (couponFeedback.type === "error") {
+                      setCouponFeedback({ type: "idle", message: "" });
+                    }
+                  }}
+                  placeholder="Apply Coupon (e.g. SHARK10)"
+                  className="min-h-10 flex-1 rounded-xl border border-black/15 bg-white px-3 py-2 font-mono text-xs text-[#111111] uppercase placeholder:normal-case focus:border-[#FF5A1F] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex min-h-10 shrink-0 cursor-pointer items-center rounded-xl bg-[#111111] px-4 py-2 font-mono text-[11px] font-bold tracking-wider text-white uppercase transition-colors hover:bg-[#FF5A1F]"
+                >
+                  Apply
+                </button>
+              </form>
+
+              {activeCoupon ? (
+                <div className="flex items-center justify-between rounded-lg bg-emerald-500/12 px-3 py-1.5 font-mono text-[11px] font-bold text-emerald-800">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Tag className="h-3 w-3" aria-hidden="true" />
+                    {activeCoupon.code} ({activeCoupon.discountPercent}% OFF)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      applyCouponCode(null);
+                      setCouponFeedback({ type: "idle", message: "" });
+                    }}
+                    className="cursor-pointer underline hover:text-[#FF3B30]"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : couponFeedback.type === "error" ? (
+                <p
+                  role="status"
+                  className="font-mono text-[11px] font-semibold text-[#FF3B30]"
+                >
+                  {couponFeedback.message}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="flex flex-col gap-1">
+            {activeCoupon && items.length > 0 ? (
+              <>
+                <div className="flex items-center justify-between font-mono text-xs text-[#6B6B6B]">
+                  <span>Subtotal</span>
+                  <span>₹{totalPrice.toLocaleString("en-IN")}</span>
+                </div>
+                <div className="flex items-center justify-between font-mono text-xs font-semibold text-emerald-700">
+                  <span>Discount ({activeCoupon.code})</span>
+                  <span>-₹{discountAmount.toLocaleString("en-IN")}</span>
+                </div>
+              </>
+            ) : null}
+
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-xs font-bold tracking-[0.25em] text-[#6B6B6B] uppercase">
+                Total
+              </span>
+              <span className="font-mono text-2xl font-bold text-[#111111]">
+                ₹{finalTotal.toLocaleString("en-IN")}
+              </span>
+            </div>
           </div>
 
           {items.length > 0 ? (

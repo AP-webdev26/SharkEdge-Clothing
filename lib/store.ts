@@ -10,6 +10,7 @@ export interface CartItem {
 interface CartState {
   items: CartItem[];
   wishlist: number[];
+  appliedCouponCode: string | null;
   totalPrice: number;
   totalItems: number;
   isCartOpen: boolean;
@@ -17,6 +18,7 @@ interface CartState {
   removeItem: (id: number, size: ProductSize) => void;
   updateQuantity: (id: number, size: ProductSize, quantity: number) => void;
   toggleWishlist: (id: number) => void;
+  applyCouponCode: (code: string | null) => void;
   clearCart: () => void;
   openCart: () => void;
   closeCart: () => void;
@@ -39,6 +41,7 @@ function computeTotals(items: CartItem[]): {
 export const useCartStore = create<CartState>((set) => ({
   items: [],
   wishlist: [],
+  appliedCouponCode: null,
   totalPrice: 0,
   totalItems: 0,
   isCartOpen: false,
@@ -104,7 +107,15 @@ export const useCartStore = create<CartState>((set) => ({
         : [...state.wishlist, id],
     })),
 
-  clearCart: () => set({ items: [], totalPrice: 0, totalItems: 0 }),
+  applyCouponCode: (code) => set({ appliedCouponCode: code }),
+
+  clearCart: () =>
+    set({
+      items: [],
+      totalPrice: 0,
+      totalItems: 0,
+      appliedCouponCode: null,
+    }),
   openCart: () => set({ isCartOpen: true }),
   closeCart: () => set({ isCartOpen: false }),
   setCartOpen: (open) => set({ isCartOpen: open }),

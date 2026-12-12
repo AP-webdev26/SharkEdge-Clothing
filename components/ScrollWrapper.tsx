@@ -11,6 +11,7 @@ import {
 } from "framer-motion";
 import IntroScreen from "@/components/IntroScreen";
 import OutfitExperience from "@/components/OutfitExperience";
+import RecentlyViewedSection from "@/components/RecentlyViewedSection";
 
 export default function ScrollWrapper() {
   const prefersReducedMotion = Boolean(useReducedMotion());
@@ -99,63 +100,78 @@ export default function ScrollWrapper() {
   }, []);
 
   const handleScrollDown = useCallback(() => {
-    const targetTop = Math.max(
-      0,
-      document.documentElement.scrollHeight - window.innerHeight,
-    );
+    const trackEl = scrollTrackRef.current;
+    const targetTop = trackEl
+      ? Math.max(
+          0,
+          trackEl.offsetTop + trackEl.offsetHeight - window.innerHeight,
+        )
+      : Math.max(
+          0,
+          document.documentElement.scrollHeight - window.innerHeight,
+        );
     window.scrollTo({ top: targetTop, behavior: "smooth" });
   }, []);
 
   if (prefersReducedMotion) {
-    return <OutfitExperience />;
+    return (
+      <>
+        <OutfitExperience />
+        <RecentlyViewedSection />
+      </>
+    );
   }
 
   return (
-    <div
-      ref={scrollTrackRef}
-      className="relative h-[200dvh] w-full bg-[#F2F0EB]"
-    >
-      <div className="sticky top-0 h-[100dvh] w-full overflow-hidden bg-[#F2F0EB]">
-        {/* Intro Layer */}
-        <motion.div
-          style={{
-            y: introY,
-            opacity: introOpacity,
-            scale: introScale,
-            transform: "translateZ(0)",
-            willChange: "transform",
-          }}
-          className={`absolute inset-0 ${
-            carouselRevealed
-              ? "pointer-events-none z-10"
-              : "pointer-events-auto z-20"
-          }`}
-        >
-          <IntroScreen
-            introComplete={introFinished}
-            onIntroComplete={handleIntroComplete}
-            onEnterClick={handleScrollDown}
-          />
-        </motion.div>
+    <>
+      <div
+        ref={scrollTrackRef}
+        className="relative h-[200dvh] w-full bg-[#F2F0EB]"
+      >
+        <div className="sticky top-0 h-[100dvh] w-full overflow-hidden bg-[#F2F0EB]">
+          {/* Intro Layer */}
+          <motion.div
+            style={{
+              y: introY,
+              opacity: introOpacity,
+              scale: introScale,
+              transform: "translateZ(0)",
+              willChange: "transform",
+            }}
+            className={`absolute inset-0 ${
+              carouselRevealed
+                ? "pointer-events-none z-10"
+                : "pointer-events-auto z-20"
+            }`}
+          >
+            <IntroScreen
+              introComplete={introFinished}
+              onIntroComplete={handleIntroComplete}
+              onEnterClick={handleScrollDown}
+            />
+          </motion.div>
 
-        {/* Outfit Carousel Layer */}
-        <motion.div
-          style={{
-            y: carouselY,
-            opacity: carouselOpacity,
-            scale: carouselScale,
-            transform: "translateZ(0)",
-            willChange: "transform",
-          }}
-          className={`absolute inset-0 min-h-[100dvh] ${
-            introFinished && carouselRevealed
-              ? "pointer-events-auto z-30"
-              : "pointer-events-none z-10"
-          }`}
-        >
-          <OutfitExperience />
-        </motion.div>
+          {/* Outfit Carousel Layer */}
+          <motion.div
+            style={{
+              y: carouselY,
+              opacity: carouselOpacity,
+              scale: carouselScale,
+              transform: "translateZ(0)",
+              willChange: "transform",
+            }}
+            className={`absolute inset-0 min-h-[100dvh] ${
+              introFinished && carouselRevealed
+                ? "pointer-events-auto z-30"
+                : "pointer-events-none z-10"
+            }`}
+          >
+            <OutfitExperience />
+          </motion.div>
+        </div>
       </div>
-    </div>
+
+      <RecentlyViewedSection />
+    </>
   );
 }

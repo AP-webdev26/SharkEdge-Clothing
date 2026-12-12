@@ -20,9 +20,11 @@ import {
   PackageCheck,
   ShieldCheck,
   Smartphone,
+  Tag,
   Truck,
 } from "lucide-react";
 import { useCartStore, type CartItem } from "@/lib/store";
+import { useCouponStore } from "@/lib/useCouponStore";
 import { useOrderStore } from "@/lib/useOrderStore";
 
 type PaymentMethod = "upi" | "card" | "cod";
@@ -94,8 +96,17 @@ export default function CheckoutClient() {
   const items = useCartStore((state) => state.items);
   const totalPrice = useCartStore((state) => state.totalPrice);
   const totalItems = useCartStore((state) => state.totalItems);
+  const appliedCouponCode = useCartStore((state) => state.appliedCouponCode);
+  const applyCouponCode = useCartStore((state) => state.applyCouponCode);
   const clearCart = useCartStore((state) => state.clearCart);
+  const coupons = useCouponStore((state) => state.coupons);
   const addOrder = useOrderStore((state) => state.addOrder);
+
+  const [couponInput, setCouponInput] = useState("");
+  const [couponFeedback, setCouponFeedback] = useState<{
+    type: "idle" | "success" | "error";
+    message: string;
+  }>({ type: "idle", message: "" });
 
   const [step, setStep] = useState<CheckoutStep>("form");
   const [gatewayPhase, setGatewayPhase] = useState<GatewayPhase>("idle");
@@ -122,8 +133,38 @@ export default function CheckoutClient() {
   const paymentDialogRef = useRef<HTMLDialogElement>(null);
   const timersRef = useRef<number[]>([]);
 
-  const shippingFee = totalPrice >= 1999 || totalPrice === 0 ? 0 : 99;
-  const grandTotal = totalPrice + shippingFee;
+  const activeCoupon = appliedCouponCode
+    ? coupons.find((c) => c.code === appliedCouponCode && c.isActive)
+    : undefined;
+  const discountAmount = activeCoupon
+    ? Math.round((totalPrice * activeCoupon.discountPercent) / 100)
+    : 0;
+  const discountedSubtotal = Math.max(0, totalPrice - discountAmount);
+  const shippingFee =
+    discountedSubtotal >= 1999 || discountedSubtotal === 0 ? 0 : 99;
+  const grandTotal = discountedSubtotal + shippingFee;
+
+  function handleApplyCoupon(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const normalized = couponInput.trim().toUpperCase();
+    if (!normalized) return;
+
+    const match = coupons.find((c) => c.code === normalized && c.isActive);
+    if (!match) {
+      setCouponFeedback({
+        type: "error",
+        message: "Invalid or inactive coupon code.",
+      });
+      return;
+    }
+
+    applyCouponCode(match.code);
+    setCouponInput("");
+    setCouponFeedback({
+      type: "success",
+      message: `${match.code} applied — ${match.discountPercent}% off!`,
+    });
+  }
 
   useEffect(() => {
     const timers = timersRef.current;
@@ -794,13 +835,75 @@ export default function CheckoutClient() {
                     ))}
                   </ul>
 
-                  <dl className="mt-6 flex flex-col gap-3 border-t border-black/10 pt-5 font-mono text-xs">
+                  {/* Apply Coupon */}
+                  <div className="mt-5 border-t border-black/10 pt-5">
+                    <form onSubmit={handleApplyCoupon} className="flex gap-2">
+                      <label htmlFor="checkout-coupon-input" className="sr-only">
+                        Apply Coupon Code
+                      </label>
+                      <input
+                        id="checkout-coupon-input"
+                        type="text"
+                        value={couponInput}
+                        onChange={(e) => {
+                          setCouponInput(e.target.value);
+                          if (couponFeedback.type === "error") {
+                            setCouponFeedback({ type: "idle", message: "" });
+                          }
+                        }}
+                        placeholder="Apply Coupon (e.g. SHARK10)"
+                        className="min-h-10 flex-1 rounded-xl border border-black/15 bg-[#F2F0EB]/60 px-3 py-2 font-mono text-xs text-[#111111] uppercase placeholder:normal-case focus:border-[#FF5A1F] focus:bg-white focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="inline-flex min-h-10 shrink-0 cursor-pointer items-center rounded-xl bg-[#111111] px-4 py-2 font-mono text-[11px] font-bold tracking-wider text-white uppercase transition-colors hover:bg-[#FF5A1F]"
+                      >
+                        Apply
+                      </button>
+                    </form>
+
+                    {activeCoupon ? (
+                      <div className="mt-2.5 flex items-center justify-between rounded-xl bg-emerald-500/12 px-3 py-2 font-mono text-[11px] font-bold text-emerald-800">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+                          {activeCoupon.code} applied ({activeCoupon.discountPercent}% off)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            applyCouponCode(null);
+                            setCouponFeedback({ type: "idle", message: "" });
+                          }}
+                          className="cursor-pointer underline hover:text-[#FF3B30]"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ) : couponFeedback.type === "error" ? (
+                      <p
+                        role="status"
+                        className="mt-2 font-mono text-[11px] font-semibold text-[#FF3B30]"
+                      >
+                        {couponFeedback.message}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <dl className="mt-5 flex flex-col gap-3 border-t border-black/10 pt-5 font-mono text-xs">
                     <div className="flex items-center justify-between text-[#6B6B6B]">
                       <dt>Subtotal</dt>
                       <dd className="font-semibold text-[#111111]">
                         ₹{totalPrice.toLocaleString("en-IN")}
                       </dd>
                     </div>
+                    {activeCoupon ? (
+                      <div className="flex items-center justify-between text-emerald-700">
+                        <dt>Discount ({activeCoupon.code})</dt>
+                        <dd className="font-bold">
+                          -₹{discountAmount.toLocaleString("en-IN")}
+                        </dd>
+                      </div>
+                    ) : null}
                     <div className="flex items-center justify-between text-[#6B6B6B]">
                       <dt>Studio Shipping</dt>
                       <dd className="font-semibold text-[#111111]">

@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Heart, ShoppingBag, SlidersHorizontal, X } from "lucide-react";
+import { Eye, Heart, ShoppingBag, SlidersHorizontal, X } from "lucide-react";
+import QuickViewModal from "@/components/QuickViewModal";
 import {
   ALL_PRODUCT_SIZES,
   PRODUCT_CATEGORIES,
@@ -14,6 +15,8 @@ import {
 } from "@/lib/products";
 import { useCartStore } from "@/lib/store";
 import { useProductStore } from "@/lib/useProductStore";
+
+type SortOption = "newest" | "price-asc" | "price-desc" | "discount";
 
 const MIN_PRICE = 500;
 const BASE_MAX_PRICE = 2500;
@@ -50,6 +53,10 @@ export default function ShopClient() {
   >([]);
   const [maxPriceLimit, setMaxPriceLimit] = useState<number | null>(null);
   const [selectedSizes, setSelectedSizes] = useState<ProductSize[]>([]);
+  const [sortBy, setSortBy] = useState<SortOption>("newest");
+  const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(
+    null,
+  );
   const limitedOnly = isLimitedParam;
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
@@ -59,7 +66,7 @@ export default function ShopClient() {
       : dynamicMaxPrice;
 
   const filteredProducts = useMemo(() => {
-    return products.filter((product) => {
+    const matching = products.filter((product) => {
       if (limitedOnly && !product.isLimitedEdition) return false;
 
       if (
@@ -82,12 +89,31 @@ export default function ShopClient() {
 
       return true;
     });
+
+    const sorted = [...matching];
+    if (sortBy === "price-asc") {
+      sorted.sort((a, b) => a.price - b.price);
+    } else if (sortBy === "price-desc") {
+      sorted.sort((a, b) => b.price - a.price);
+    } else if (sortBy === "discount") {
+      sorted.sort(
+        (a, b) => (b.discountPercent ?? 0) - (a.discountPercent ?? 0),
+      );
+    } else {
+      // Newest: items marked isNew first, then highest ID descending
+      sorted.sort((a, b) => {
+        const newDiff = Number(Boolean(b.isNew)) - Number(Boolean(a.isNew));
+        return newDiff !== 0 ? newDiff : b.id - a.id;
+      });
+    }
+    return sorted;
   }, [
     effectiveMaxPrice,
     limitedOnly,
     products,
     selectedCategories,
     selectedSizes,
+    sortBy,
   ]);
 
   const activeFilterCount =
@@ -154,7 +180,7 @@ export default function ShopClient() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => setMobileFiltersOpen((prev) => !prev)}
@@ -166,6 +192,26 @@ export default function ShopClient() {
               Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
             </span>
           </button>
+
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="shop-sort-select"
+              className="font-mono text-[11px] font-bold tracking-widest text-[#6B6B6B] uppercase"
+            >
+              Sort by
+            </label>
+            <select
+              id="shop-sort-select"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              className="min-h-10 cursor-pointer rounded-full border border-black/15 bg-white px-4 py-2 font-mono text-xs font-semibold text-[#111111] shadow-sm focus:border-[#FF5A1F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]"
+            >
+              <option value="newest">Newest</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="discount">Highest Discount</option>
+            </select>
+          </div>
 
           <p className="font-mono text-xs font-semibold tracking-widest text-[#6B6B6B] uppercase tabular-nums">
             Showing {filteredProducts.length} of {products.length}
@@ -390,27 +436,38 @@ export default function ShopClient() {
                         ) : null}
                       </div>
 
-                      {/* Top-right Wishlist Button */}
-                      <button
-                        type="button"
-                        aria-pressed={isWishlisted}
-                        aria-label={
-                          isWishlisted
-                            ? `Remove ${product.name} from wishlist`
-                            : `Add ${product.name} to wishlist`
-                        }
-                        onClick={() => toggleWishlist(product.id)}
-                        className="absolute top-3.5 right-3.5 z-20 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/95 text-[#111111] shadow-sm transition-colors hover:border-[#FF3B30] hover:text-[#FF3B30] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF3B30]"
-                      >
-                        <Heart
-                          className={`h-4 w-4 transition-colors ${
+                      {/* Top-right Action Stack: Wishlist & Quick View */}
+                      <div className="absolute top-3.5 right-3.5 z-20 flex flex-col gap-2">
+                        <button
+                          type="button"
+                          aria-pressed={isWishlisted}
+                          aria-label={
                             isWishlisted
-                              ? "fill-[#FF3B30] text-[#FF3B30]"
-                              : "text-[#111111]"
-                          }`}
-                          aria-hidden="true"
-                        />
-                      </button>
+                              ? `Remove ${product.name} from wishlist`
+                              : `Add ${product.name} to wishlist`
+                          }
+                          onClick={() => toggleWishlist(product.id)}
+                          className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/95 text-[#111111] shadow-sm transition-colors hover:border-[#FF3B30] hover:text-[#FF3B30] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF3B30]"
+                        >
+                          <Heart
+                            className={`h-4 w-4 transition-colors ${
+                              isWishlisted
+                                ? "fill-[#FF3B30] text-[#FF3B30]"
+                                : "text-[#111111]"
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+
+                        <button
+                          type="button"
+                          aria-label={`Quick view ${product.name}`}
+                          onClick={() => setQuickViewProduct(product)}
+                          className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/95 text-[#111111] shadow-sm transition-all duration-200 hover:border-[#FF5A1F] hover:text-[#FF5A1F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F] md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
+                        >
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
 
                       {/* Product PNG with hover zoom */}
                       <div className="relative h-full w-full">
@@ -491,6 +548,11 @@ export default function ShopClient() {
           )}
         </section>
       </div>
+
+      <QuickViewModal
+        product={quickViewProduct}
+        onClose={() => setQuickViewProduct(null)}
+      />
     </main>
   );
 }

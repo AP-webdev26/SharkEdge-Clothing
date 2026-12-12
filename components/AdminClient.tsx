@@ -22,6 +22,10 @@ import {
 import ProductFormModal from "@/components/ProductFormModal";
 import type { Product } from "@/lib/products";
 import {
+  useOrderStore,
+  type OrderProgressStatus,
+} from "@/lib/useOrderStore";
+import {
   useProductStore,
   type NewProductInput,
 } from "@/lib/useProductStore";
@@ -99,9 +103,43 @@ export default function AdminClient() {
   const deleteProduct = useProductStore((state) => state.deleteProduct);
   const restockProduct = useProductStore((state) => state.restockProduct);
   const resetCatalog = useProductStore((state) => state.resetCatalog);
+  const storeOrders = useOrderStore((state) => state.orders);
+  const updateOrderStatus = useOrderStore((state) => state.updateOrderStatus);
+
+  const combinedOrders: (MockOrder & {
+    fulfillmentStatus?: OrderProgressStatus;
+    isLive?: boolean;
+  })[] = [
+    ...storeOrders.map((order) => ({
+      id: order.id,
+      customerName: order.customerName,
+      email: order.email,
+      date: order.createdAt,
+      itemsSummary: order.items
+        .map(
+          (item) =>
+            `${item.product.name} (${item.selectedSize}) × ${item.quantity}`,
+        )
+        .join(", "),
+      city: `${order.city}, ${order.state}`,
+      total: order.total,
+      status: order.paymentStatus,
+      fulfillmentStatus: order.status,
+      isLive: true,
+    })),
+    ...MOCK_ORDERS.filter(
+      (mock) => !storeOrders.some((live) => live.id === mock.id),
+    ),
+  ];
 
   const [restockedIds, setRestockedIds] = useState<Record<number, boolean>>({});
-  const [selectedOrder, setSelectedOrder] = useState<MockOrder | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<
+    | (MockOrder & {
+        fulfillmentStatus?: OrderProgressStatus;
+        isLive?: boolean;
+      })
+    | null
+  >(null);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
@@ -481,7 +519,7 @@ export default function AdminClient() {
             </p>
           </div>
           <span className="rounded-full bg-[#F2F0EB] px-3 py-1 font-mono text-[11px] font-bold text-[#111111] uppercase">
-            {MOCK_ORDERS.length} Recent
+            {combinedOrders.length} Recent
           </span>
         </div>
 
@@ -518,7 +556,7 @@ export default function AdminClient() {
               </tr>
             </thead>
             <tbody className="divide-y divide-black/10 text-sm">
-              {MOCK_ORDERS.map((order) => (
+              {combinedOrders.map((order) => (
                 <tr
                   key={order.id}
                   className="transition-colors hover:bg-[#F2F0EB]/45"
@@ -539,15 +577,22 @@ export default function AdminClient() {
                     ₹{order.total.toLocaleString("en-IN")}
                   </td>
                   <td className="px-4 py-4">
-                    <span
-                      className={`inline-flex rounded-full px-3 py-1 font-mono text-[10px] font-bold tracking-wider uppercase ${
-                        order.status === "Paid"
-                          ? "bg-emerald-500/12 text-emerald-700"
-                          : "bg-amber-500/15 text-amber-800"
-                      }`}
-                    >
-                      {order.status}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex rounded-full px-3 py-1 font-mono text-[10px] font-bold tracking-wider uppercase ${
+                          order.status === "Paid"
+                            ? "bg-emerald-500/12 text-emerald-700"
+                            : "bg-amber-500/15 text-amber-800"
+                        }`}
+                      >
+                        {order.status}
+                      </span>
+                      {order.fulfillmentStatus ? (
+                        <span className="inline-flex rounded-full bg-[#FF5A1F]/12 px-2.5 py-1 font-mono text-[10px] font-bold tracking-wider text-[#FF5A1F] uppercase">
+                          {order.fulfillmentStatus}
+                        </span>
+                      ) : null}
+                    </div>
                   </td>
                   <td className="py-4 pl-4 text-right">
                     <button
@@ -713,6 +758,43 @@ export default function AdminClient() {
                 </dd>
               </div>
             </dl>
+
+            {selectedOrder.isLive ? (
+              <div className="mt-5 border-t border-black/10 pt-4">
+                <p className="mb-2.5 font-mono text-[10px] font-bold tracking-widest text-[#6B6B6B] uppercase">
+                  Update Fulfillment Status (Syncs to Account)
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    ["Processing", "Shipped", "Delivered"] as OrderProgressStatus[]
+                  ).map((statusOption) => {
+                    const active =
+                      selectedOrder.fulfillmentStatus === statusOption;
+                    return (
+                      <button
+                        key={statusOption}
+                        type="button"
+                        onClick={() => {
+                          updateOrderStatus(selectedOrder.id, statusOption);
+                          setSelectedOrder((prev) =>
+                            prev
+                              ? { ...prev, fulfillmentStatus: statusOption }
+                              : null,
+                          );
+                        }}
+                        className={`min-h-9 cursor-pointer rounded-xl border font-mono text-[10px] font-bold tracking-wider uppercase transition-colors ${
+                          active
+                            ? "border-[#FF5A1F] bg-[#FF5A1F] text-white"
+                            : "border-black/15 bg-[#F2F0EB]/60 text-[#111111] hover:border-[#111111]"
+                        }`}
+                      >
+                        {statusOption}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </dialog>

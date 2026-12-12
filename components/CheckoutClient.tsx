@@ -23,6 +23,7 @@ import {
   Truck,
 } from "lucide-react";
 import { useCartStore, type CartItem } from "@/lib/store";
+import { useOrderStore } from "@/lib/useOrderStore";
 
 type PaymentMethod = "upi" | "card" | "cod";
 type CheckoutStep = "form" | "success";
@@ -31,6 +32,9 @@ type GatewayPhase = "idle" | "processing" | "paid";
 interface ConfirmedOrder {
   orderId: string;
   customerName: string;
+  email: string;
+  phone: string;
+  address: string;
   city: string;
   state: string;
   pincode: string;
@@ -91,6 +95,7 @@ export default function CheckoutClient() {
   const totalPrice = useCartStore((state) => state.totalPrice);
   const totalItems = useCartStore((state) => state.totalItems);
   const clearCart = useCartStore((state) => state.clearCart);
+  const addOrder = useOrderStore((state) => state.addOrder);
 
   const [step, setStep] = useState<CheckoutStep>("form");
   const [gatewayPhase, setGatewayPhase] = useState<GatewayPhase>("idle");
@@ -149,6 +154,32 @@ export default function CheckoutClient() {
   }
 
   function finalizeOrder(snapshot: ConfirmedOrder) {
+    const createdAt = new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "2-digit",
+      year: "numeric",
+    }).format(new Date());
+
+    addOrder({
+      id: snapshot.orderId,
+      customerName: snapshot.customerName,
+      email: snapshot.email,
+      phone: snapshot.phone,
+      address: snapshot.address,
+      city: snapshot.city,
+      state: snapshot.state,
+      pincode: snapshot.pincode,
+      paymentMethod: snapshot.paymentMethod,
+      paymentStatus: snapshot.paymentMethod === "cod" ? "COD Pending" : "Paid",
+      status: "Processing",
+      createdAt,
+      estimatedDelivery: snapshot.estimatedDelivery,
+      items: snapshot.items,
+      subtotal: snapshot.subtotal,
+      shipping: snapshot.shipping,
+      total: snapshot.total,
+    });
+
     setConfirmedOrder(snapshot);
     clearCart();
     setStep("success");
@@ -180,6 +211,9 @@ export default function CheckoutClient() {
     const orderSnapshot: ConfirmedOrder = {
       orderId: generateOrderId(),
       customerName: fullName.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      address: fullAddress.trim(),
       city: city.trim(),
       state: stateName.trim(),
       pincode: pincode.trim(),
@@ -334,17 +368,17 @@ export default function CheckoutClient() {
 
               <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                 <Link
-                  href="/shop"
-                  className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#FF3B30] px-8 py-3 font-mono text-xs font-bold tracking-[0.24em] text-white uppercase shadow-[0_12px_28px_rgba(255,59,48,0.28)] transition-colors hover:bg-[#e33227]"
+                  href="/account"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#FF5A1F] px-8 py-3 font-mono text-xs font-bold tracking-[0.24em] text-white uppercase shadow-[0_12px_28px_rgba(255,90,31,0.28)] transition-colors hover:bg-[#e54b12]"
                 >
-                  <span>Continue Shopping</span>
+                  <span>Track Order Status</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
-                  href="/"
+                  href="/shop"
                   className="inline-flex min-h-12 items-center rounded-full border border-black/15 bg-white px-7 py-3 font-mono text-xs font-bold tracking-[0.22em] text-[#111111] uppercase transition-colors hover:border-[#111111]"
                 >
-                  Back to Runway
+                  Continue Shopping
                 </Link>
               </div>
             </div>

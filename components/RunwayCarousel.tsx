@@ -20,7 +20,7 @@ import {
   type PanInfo,
 } from "framer-motion";
 import { Pause, Play } from "lucide-react";
-import { PRODUCTS } from "@/lib/products";
+import { LIMITED_PRODUCTS } from "@/lib/products";
 
 interface RunwayCarouselProps {
   virtualIndex: number;
@@ -33,7 +33,7 @@ interface RunwayCarouselProps {
   }) => void;
 }
 
-const TOTAL = PRODUCTS.length;
+const TOTAL = LIMITED_PRODUCTS.length;
 const STEP_ANGLE = 360 / TOTAL;
 const AUTOPLAY_MS = 5000;
 
@@ -262,6 +262,17 @@ export default function RunwayCarousel({
         </p>
       </motion.div>
 
+      {/* Limited Edition Drop Badge */}
+      <div className="relative z-20 mt-4 flex items-center justify-center px-4">
+        <span className="inline-flex items-center gap-2 rounded-full border border-[#FF3B30]/30 bg-white/90 px-4 py-1.5 font-mono text-[11px] font-bold tracking-[0.26em] text-[#FF3B30] uppercase shadow-sm backdrop-blur-md">
+          <span
+            className="h-2 w-2 rounded-full bg-[#FF3B30] motion-safe:animate-pulse"
+            aria-hidden="true"
+          />
+          Limited Edition Drop
+        </span>
+      </div>
+
       {/* Intro Wrapper + Draggable 3D Stage */}
       <motion.div
         initial={
@@ -316,10 +327,11 @@ export default function RunwayCarousel({
             }}
             className="relative flex h-[230px] w-[180px] items-center justify-center sm:h-[320px] sm:w-[250px] lg:h-[380px] lg:w-[290px]"
           >
-            {PRODUCTS.map((product, index) => {
+            {LIMITED_PRODUCTS.map((product, index) => {
               const dist = getCircularDistance(index, activeIndex);
               const isActive = dist === 0;
               const isHovered = hoveredIndex === index;
+              const isSoldOut = product.stock === 0;
 
               const baseScale = dist === 0 ? 1.08 : dist === 1 ? 0.86 : 0.72;
               const hoverScale =
@@ -419,11 +431,20 @@ export default function RunwayCarousel({
                           willChange: "transform",
                         }}
                         className={`object-contain ${
+                          isSoldOut ? "opacity-50 grayscale-[45%]" : ""
+                        } ${
                           isActive
                             ? "md:drop-shadow-[0_34px_42px_rgba(17,17,17,0.3)]"
                             : "md:drop-shadow-[0_14px_20px_rgba(17,17,17,0.14)]"
                         }`}
                       />
+                      {isSoldOut ? (
+                        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                          <span className="-rotate-6 rounded-md border border-white/25 bg-[#111111]/90 px-4 py-1.5 font-display text-lg font-bold tracking-[0.24em] text-white uppercase italic shadow-xl sm:text-xl">
+                            SOLD OUT
+                          </span>
+                        </div>
+                      ) : null}
                     </div>
                   </motion.button>
 
@@ -486,7 +507,7 @@ export default function RunwayCarousel({
           </span>
 
           <div className="flex flex-1 gap-1.5">
-            {PRODUCTS.map((product, index) => {
+            {LIMITED_PRODUCTS.map((product, index) => {
               const isSegmentActive = index === activeIndex;
               return (
                 <button

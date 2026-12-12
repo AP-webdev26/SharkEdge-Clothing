@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { Minus, Plus, Trash2, X } from "lucide-react";
 import {
   Drawer,
@@ -12,47 +12,22 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
-import type { GarmentSize } from "@/components/RightPanel";
-import type { Product } from "@/lib/products";
+import { useCartStore } from "@/lib/store";
 
-export interface CartItem {
-  key: string;
-  product: Product;
-  size: GarmentSize;
-  quantity: number;
-}
-
-interface CartDrawerProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  items: CartItem[];
-  onUpdateQuantity: (key: string, delta: number) => void;
-  onRemoveItem: (key: string) => void;
-}
-
-export default function CartDrawer({
-  open,
-  onOpenChange,
-  items,
-  onUpdateQuantity,
-  onRemoveItem,
-}: CartDrawerProps) {
-  const [checkedOut, setCheckedOut] = useState(false);
-
-  const subtotal = items.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
-    0,
-  );
-  const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
+export default function CartDrawer() {
+  const items = useCartStore((state) => state.items);
+  const totalPrice = useCartStore((state) => state.totalPrice);
+  const totalItems = useCartStore((state) => state.totalItems);
+  const isCartOpen = useCartStore((state) => state.isCartOpen);
+  const setCartOpen = useCartStore((state) => state.setCartOpen);
+  const updateQuantity = useCartStore((state) => state.updateQuantity);
+  const removeItem = useCartStore((state) => state.removeItem);
 
   return (
     <Drawer
       direction="right"
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) setCheckedOut(false);
-        onOpenChange(nextOpen);
-      }}
+      open={isCartOpen}
+      onOpenChange={(nextOpen) => setCartOpen(nextOpen)}
     >
       <DrawerContent className="bg-white text-[#111111]">
         <DrawerHeader className="flex flex-row items-start justify-between border-b border-black/10">
@@ -61,7 +36,7 @@ export default function CartDrawer({
               Shark Edge Bag
             </p>
             <DrawerTitle className="mt-1">
-              Your Kit ({totalCount})
+              Your Kit ({totalItems})
             </DrawerTitle>
             <DrawerDescription className="mt-1 text-[#6B6B6B]">
               Curated studio pieces ready for dispatch.
@@ -91,9 +66,9 @@ export default function CartDrawer({
             </div>
           ) : (
             <ul className="flex flex-col gap-4">
-              {items.map(({ key, product, size, quantity }) => (
+              {items.map(({ product, selectedSize, quantity }) => (
                 <li
-                  key={key}
+                  key={`${product.id}-${selectedSize}`}
                   className="flex gap-4 rounded-xl border border-black/10 bg-[#F2F0EB]/70 p-3.5 shadow-sm"
                 >
                   <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-lg bg-white p-1.5">
@@ -116,17 +91,14 @@ export default function CartDrawer({
                           {product.name}
                         </h3>
                         <p className="mt-0.5 font-mono text-[11px] text-[#6B6B6B]">
-                          Size: {size}
+                          Size: {selectedSize}
                         </p>
                       </div>
 
                       <button
                         type="button"
                         aria-label={`Remove ${product.name}`}
-                        onClick={() => {
-                          setCheckedOut(false);
-                          onRemoveItem(key);
-                        }}
+                        onClick={() => removeItem(product.id, selectedSize)}
                         className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-[#6B6B6B] transition-colors hover:text-[#FF3B30] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -138,10 +110,13 @@ export default function CartDrawer({
                         <button
                           type="button"
                           aria-label={`Decrease quantity of ${product.name}`}
-                          onClick={() => {
-                            setCheckedOut(false);
-                            onUpdateQuantity(key, -1);
-                          }}
+                          onClick={() =>
+                            updateQuantity(
+                              product.id,
+                              selectedSize,
+                              quantity - 1,
+                            )
+                          }
                           className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-l-full text-[#111111] transition-colors hover:bg-[#F2F0EB] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#111111]"
                         >
                           <Minus className="h-3 w-3" aria-hidden="true" />
@@ -152,10 +127,13 @@ export default function CartDrawer({
                         <button
                           type="button"
                           aria-label={`Increase quantity of ${product.name}`}
-                          onClick={() => {
-                            setCheckedOut(false);
-                            onUpdateQuantity(key, 1);
-                          }}
+                          onClick={() =>
+                            updateQuantity(
+                              product.id,
+                              selectedSize,
+                              quantity + 1,
+                            )
+                          }
                           className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-r-full text-[#111111] transition-colors hover:bg-[#F2F0EB] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#111111]"
                         >
                           <Plus className="h-3 w-3" aria-hidden="true" />
@@ -179,27 +157,27 @@ export default function CartDrawer({
               Total
             </span>
             <span className="font-mono text-2xl font-bold text-[#111111]">
-              ₹{subtotal.toLocaleString("en-IN")}
+              ₹{totalPrice.toLocaleString("en-IN")}
             </span>
           </div>
 
-          <button
-            type="button"
-            disabled={items.length === 0}
-            onClick={() => setCheckedOut(true)}
-            className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-[#FF3B30] px-6 py-3.5 text-xs font-bold tracking-[0.24em] text-white uppercase shadow-[0_12px_28px_rgba(255,59,48,0.28)] transition-colors hover:bg-[#e33227] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
-          >
-            Checkout Now
-          </button>
-
-          {checkedOut && items.length > 0 ? (
-            <p
-              role="status"
-              className="text-center text-xs font-medium text-[#FF3B30]"
+          {items.length > 0 ? (
+            <Link
+              href="/checkout"
+              onClick={() => setCartOpen(false)}
+              className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-[#FF3B30] px-6 py-3.5 text-xs font-bold tracking-[0.24em] text-white uppercase shadow-[0_12px_28px_rgba(255,59,48,0.28)] transition-colors hover:bg-[#e33227] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
             >
-              Checkout initiated — Shark Edge demo order locked.
-            </p>
-          ) : null}
+              Checkout
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="inline-flex min-h-12 w-full cursor-not-allowed items-center justify-center rounded-xl bg-[#FF3B30] px-6 py-3.5 text-xs font-bold tracking-[0.24em] text-white uppercase opacity-40 shadow-[0_12px_28px_rgba(255,59,48,0.28)]"
+            >
+              Checkout
+            </button>
+          )}
         </DrawerFooter>
       </DrawerContent>
     </Drawer>

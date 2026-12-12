@@ -6,9 +6,9 @@ import { motion, useReducedMotion } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import RunwayCarousel from "@/components/RunwayCarousel";
 import RightPanel, { type GarmentSize } from "@/components/RightPanel";
-import CartDrawer, { type CartItem } from "@/components/CartDrawer";
 import CustomCursor, { type CursorMode } from "@/components/CustomCursor";
-import { PRODUCTS, type Product } from "@/lib/products";
+import { LIMITED_PRODUCTS, type Product } from "@/lib/products";
+import { useCartStore } from "@/lib/store";
 
 interface FlyingBagItem {
   flightId: number;
@@ -24,14 +24,16 @@ interface FlyingBagItem {
   height: number;
 }
 
-const TOTAL = PRODUCTS.length;
+const TOTAL = LIMITED_PRODUCTS.length;
 
 export default function OutfitExperience() {
   const prefersReducedMotion = Boolean(useReducedMotion());
 
+  const addItem = useCartStore((state) => state.addItem);
+  const isCartOpen = useCartStore((state) => state.isCartOpen);
+  const setCartOpen = useCartStore((state) => state.setCartOpen);
+
   const [virtualIndex, setVirtualIndex] = useState(0);
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
-  const [isCartOpen, setIsCartOpen] = useState(false);
   const [flyingItems, setFlyingItems] = useState<FlyingBagItem[]>([]);
   const [stageCursor, setStageCursor] = useState<{
     active: boolean;
@@ -44,38 +46,21 @@ export default function OutfitExperience() {
   const flightCounterRef = useRef(0);
 
   const activeIndex = ((virtualIndex % TOTAL) + TOTAL) % TOTAL;
-  const activeProduct = PRODUCTS[activeIndex];
+  const activeProduct = LIMITED_PRODUCTS[activeIndex];
 
   const handleStep = useCallback((delta: number) => {
     setVirtualIndex((curr) => curr + delta);
   }, []);
 
-  const commitProductToCart = useCallback(
-    (product: Product, size: GarmentSize) => {
-      const key = `${product.id}-${size}`;
-      setCartItems((prev) => {
-        const existing = prev.find((item) => item.key === key);
-        if (existing) {
-          return prev.map((item) =>
-            item.key === key
-              ? { ...item, quantity: item.quantity + 1 }
-              : item,
-          );
-        }
-        return [...prev, { key, product, size, quantity: 1 }];
-      });
-    },
-    [],
-  );
-
   const handleAddToBag = useCallback(
     (product: Product, size: GarmentSize) => {
+      if (product.stock <= 0) return;
       const sourceRect = activeImageRef.current?.getBoundingClientRect() ?? null;
       const targetRect = cartButtonRef.current?.getBoundingClientRect() ?? null;
 
       if (prefersReducedMotion || !sourceRect || !targetRect) {
-        commitProductToCart(product, size);
-        setIsCartOpen(true);
+        addItem(product, size);
+        setCartOpen(true);
         return;
       }
 
@@ -105,26 +90,9 @@ export default function OutfitExperience() {
         },
       ]);
     },
-    [commitProductToCart, prefersReducedMotion],
+    [addItem, prefersReducedMotion, setCartOpen],
   );
 
-  const handleUpdateQuantity = useCallback((key: string, delta: number) => {
-    setCartItems((prev) =>
-      prev
-        .map((item) =>
-          item.key === key
-            ? { ...item, quantity: item.quantity + delta }
-            : item,
-        )
-        .filter((item) => item.quantity > 0),
-    );
-  }, []);
-
-  const handleRemoveItem = useCallback((key: string) => {
-    setCartItems((prev) => prev.filter((item) => item.key !== key));
-  }, []);
-
-  const totalCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const cursorVisible =
     !prefersReducedMotion && !isCartOpen && (stageCursor.active || isAddHovered);
   const cursorMode: CursorMode = isAddHovered ? "add" : stageCursor.mode;
@@ -140,8 +108,7 @@ export default function OutfitExperience() {
       <CustomCursor visible={cursorVisible} mode={cursorMode} />
 
       <Navbar
-        cartCount={totalCount}
-        onOpenCart={() => setIsCartOpen(true)}
+        onOpenCart={() => setCartOpen(true)}
         cartButtonRef={cartButtonRef}
       />
 
@@ -162,14 +129,6 @@ export default function OutfitExperience() {
         onStep={handleStep}
         onAddToBag={handleAddToBag}
         onAddButtonHoverChange={setIsAddHovered}
-      />
-
-      <CartDrawer
-        open={isCartOpen}
-        onOpenChange={setIsCartOpen}
-        items={cartItems}
-        onUpdateQuantity={handleUpdateQuantity}
-        onRemoveItem={handleRemoveItem}
       />
 
       {/* Fly-to-Cart Clones */}
@@ -194,11 +153,11 @@ export default function OutfitExperience() {
             ease: [0.22, 1, 0.36, 1],
           }}
           onAnimationComplete={() => {
-            commitProductToCart(clone.product, clone.size);
+            addItem(clone.product, clone.size);
             setFlyingItems((prev) =>
               prev.filter((item) => item.flightId !== clone.flightId),
             );
-            setIsCartOpen(true);
+            setCartOpen(true);
           }}
           style={{
             width: clone.width,

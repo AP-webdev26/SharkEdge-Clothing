@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type PointerEvent } from "react";
+import Link from "next/link";
 import {
   AnimatePresence,
   motion,
@@ -9,16 +10,15 @@ import {
   useSpring,
 } from "framer-motion";
 import {
+  ArrowUpRight,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ShoppingBag,
 } from "lucide-react";
-import type { Product } from "@/lib/products";
+import type { Product, ProductSize } from "@/lib/products";
 
-export type GarmentSize = "S" | "M" | "L" | "XL";
-
-const SIZES: GarmentSize[] = ["S", "M", "L", "XL"];
+export type GarmentSize = ProductSize;
 
 const PRODUCT_SPECS = [
   "• 460gsm brushed fleece",
@@ -48,6 +48,15 @@ export default function RightPanel({
 
   const [selectedSize, setSelectedSize] = useState<GarmentSize>("M");
   const [detailsOpen, setDetailsOpen] = useState(true);
+  const isSoldOut = product.stock <= 0;
+  const isSelectedSizeOutOfStock =
+    !product.sizes.includes(selectedSize) ||
+    Boolean(product.outOfStockSizes?.includes(selectedSize));
+  const activeSize: GarmentSize = isSelectedSizeOutOfStock
+    ? (product.sizes.find((s) => !product.outOfStockSizes?.includes(s)) ??
+      product.sizes[0] ??
+      "M")
+    : selectedSize;
 
   const magX = useMotionValue(0);
   const magY = useMotionValue(0);
@@ -56,6 +65,7 @@ export default function RightPanel({
 
   function handleMagneticMove(event: PointerEvent<HTMLButtonElement>) {
     if (
+      isSoldOut ||
       prefersReducedMotion ||
       event.pointerType === "touch" ||
       !magneticRef.current
@@ -131,6 +141,20 @@ export default function RightPanel({
             {product.priceFormatted}
           </p>
 
+          {product.isLimitedEdition ? (
+            <div className="mt-0.5">
+              {product.stock > 0 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FF3B30]/25 bg-[#FF3B30]/10 px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-wider text-[#FF3B30] uppercase">
+                  Only {product.stock} left!
+                </span>
+              ) : (
+                <span className="inline-flex items-center rounded-full bg-[#111111] px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-wider text-white uppercase">
+                  Sold Out
+                </span>
+              )}
+            </div>
+          ) : null}
+
           <p className="mt-1 text-sm leading-relaxed text-[#6B6B6B]">
             {product.description}
           </p>
@@ -148,19 +172,24 @@ export default function RightPanel({
           </span>
         </div>
 
-        <div className="grid grid-cols-4 gap-2">
-          {SIZES.map((size) => {
-            const isSelected = size === selectedSize;
+        <div className="flex flex-wrap gap-2">
+          {product.sizes.map((size) => {
+            const isSelected = !isSoldOut && size === activeSize;
+            const isSizeDisabled =
+              isSoldOut || Boolean(product.outOfStockSizes?.includes(size));
             return (
               <button
                 key={size}
                 type="button"
+                disabled={isSizeDisabled}
                 aria-pressed={isSelected}
                 onClick={() => setSelectedSize(size)}
-                className={`min-h-10 cursor-pointer rounded-lg border font-mono text-xs font-bold tracking-widest transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF3B30] ${
-                  isSelected
-                    ? "border-[#111111] bg-[#111111] text-white"
-                    : "border-black/15 bg-[#F2F0EB]/60 text-[#111111] hover:border-[#111111]"
+                className={`min-h-10 min-w-[3.25rem] flex-1 rounded-lg border font-mono text-xs font-bold tracking-widest transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF3B30] ${
+                  isSizeDisabled
+                    ? "cursor-not-allowed border-black/10 bg-[#F2F0EB]/40 text-[#6B6B6B]/50 line-through"
+                    : isSelected
+                      ? "cursor-pointer border-[#111111] bg-[#111111] text-white"
+                      : "cursor-pointer border-black/15 bg-[#F2F0EB]/60 text-[#111111] hover:border-[#111111]"
                 }`}
               >
                 {size}
@@ -225,8 +254,9 @@ export default function RightPanel({
         <motion.button
           ref={magneticRef}
           type="button"
+          disabled={isSoldOut}
           style={
-            prefersReducedMotion
+            prefersReducedMotion || isSoldOut
               ? undefined
               : {
                   x: smoothMagX,
@@ -234,17 +264,25 @@ export default function RightPanel({
                 }
           }
           onPointerEnter={(event) => {
-            if (event.pointerType !== "touch") {
+            if (!isSoldOut && event.pointerType !== "touch") {
               onAddButtonHoverChange(true);
             }
           }}
           onPointerMove={handleMagneticMove}
           onPointerLeave={handleMagneticLeave}
-          onClick={() => onAddToBag(product, selectedSize)}
-          className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-[#FF3B30] px-6 py-3.5 text-xs font-bold tracking-[0.24em] text-white uppercase shadow-[0_12px_28px_rgba(255,59,48,0.28)] transition-colors hover:bg-[#e33227] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] md:cursor-none"
+          onClick={() => {
+            if (!isSoldOut) {
+              onAddToBag(product, activeSize);
+            }
+          }}
+          className={`inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl px-6 py-3.5 text-xs font-bold tracking-[0.24em] text-white uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+            isSoldOut
+              ? "cursor-not-allowed bg-[#111111]/35 shadow-none"
+              : "cursor-pointer bg-[#FF3B30] shadow-[0_12px_28px_rgba(255,59,48,0.28)] hover:bg-[#e33227] active:scale-[0.99] md:cursor-none"
+          }`}
         >
           <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-          <span>Add to Bag — {selectedSize}</span>
+          <span>{isSoldOut ? "Sold Out" : `Add to Bag — ${activeSize}`}</span>
         </motion.button>
 
         <div className="flex items-center justify-between gap-2">
@@ -267,6 +305,14 @@ export default function RightPanel({
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
+
+        <Link
+          href={`/product/${product.id}`}
+          className="inline-flex min-h-9 items-center justify-center gap-1.5 font-mono text-[11px] font-semibold tracking-[0.2em] text-[#6B6B6B] uppercase transition-colors hover:text-[#FF3B30] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF3B30]"
+        >
+          <span>View Full Details</span>
+          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
       </div>
     </motion.aside>
   );

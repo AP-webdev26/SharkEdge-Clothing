@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -10,11 +11,20 @@ import {
   Eye,
   IndianRupee,
   Package,
+  Pencil,
+  Plus,
   RefreshCw,
+  RotateCcw,
   ShoppingBag,
+  Trash2,
   X,
 } from "lucide-react";
-import { PRODUCTS, type Product } from "@/lib/products";
+import ProductFormModal from "@/components/ProductFormModal";
+import type { Product } from "@/lib/products";
+import {
+  useProductStore,
+  type NewProductInput,
+} from "@/lib/useProductStore";
 
 interface MockOrder {
   id: string;
@@ -33,9 +43,9 @@ const MOCK_ORDERS: MockOrder[] = [
     customerName: "Aarav Sharma",
     email: "aarav@sharkedge.in",
     date: "Dec 12, 2026",
-    itemsSummary: "Heavyweight Hoodie (L) × 1, Pro Track Jacket (M) × 1",
+    itemsSummary: "Chelsea Crest Track Jacket (L) × 1, Crimson Apex Shell (M) × 1",
     city: "Mumbai, MH",
-    total: 3498,
+    total: 4098,
     status: "Paid",
   },
   {
@@ -43,9 +53,9 @@ const MOCK_ORDERS: MockOrder[] = [
     customerName: "Ananya Verma",
     email: "ananya.v@gmail.com",
     date: "Dec 12, 2026",
-    itemsSummary: "Cobalt Apex Shell (M) × 1",
+    itemsSummary: "Solar Contrast Track Top (M) × 1",
     city: "Bengaluru, KA",
-    total: 2299,
+    total: 1999,
     status: "Paid",
   },
   {
@@ -53,9 +63,10 @@ const MOCK_ORDERS: MockOrder[] = [
     customerName: "Kabir Mehta",
     email: "kabir.m@outlook.com",
     date: "Dec 11, 2026",
-    itemsSummary: "Stealth Utility Bomber (L) × 1, Graphic Oversized Tee (L) × 1",
+    itemsSummary:
+      "Three-Stripe Stealth Jacket (L) × 1, Obsidian Shark Oversized Tee (L) × 1",
     city: "New Delhi, DL",
-    total: 3098,
+    total: 3298,
     status: "COD Pending",
   },
   {
@@ -63,9 +74,9 @@ const MOCK_ORDERS: MockOrder[] = [
     customerName: "Riya Kapoor",
     email: "riya.kapoor@studio.co",
     date: "Dec 11, 2026",
-    itemsSummary: "Runway Boxy Tee (S) × 2",
+    itemsSummary: "Slate Kinetic Training Tee (S) × 2",
     city: "Pune, MH",
-    total: 1998,
+    total: 1798,
     status: "Paid",
   },
   {
@@ -73,21 +84,37 @@ const MOCK_ORDERS: MockOrder[] = [
     customerName: "Vikramaditya Nair",
     email: "vikram.n@proton.me",
     date: "Dec 10, 2026",
-    itemsSummary: "Zip-Up Jacket (M) × 1",
+    itemsSummary: "Volt Sideline Anorak (M) × 1",
     city: "Kochi, KL",
-    total: 1898,
+    total: 1799,
     status: "COD Pending",
   },
 ];
 
 export default function AdminClient() {
-  const [inventory, setInventory] = useState<Product[]>(() =>
-    PRODUCTS.map((product) => ({ ...product })),
-  );
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const products = useProductStore((state) => state.products);
+  const addProduct = useProductStore((state) => state.addProduct);
+  const updateProduct = useProductStore((state) => state.updateProduct);
+  const deleteProduct = useProductStore((state) => state.deleteProduct);
+  const restockProduct = useProductStore((state) => state.restockProduct);
+  const resetCatalog = useProductStore((state) => state.resetCatalog);
+
   const [restockedIds, setRestockedIds] = useState<Record<number, boolean>>({});
   const [selectedOrder, setSelectedOrder] = useState<MockOrder | null>(null);
+  const [isProductModalOpen, setIsProductModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [productToDelete, setProductToDelete] = useState<Product | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const orderDialogRef = useRef<HTMLDialogElement>(null);
+
+  function showToast(msg: string) {
+    setToastMessage(msg);
+    window.setTimeout(() => {
+      setToastMessage((curr) => (curr === msg ? null : curr));
+    }, 3200);
+  }
 
   function handleViewOrder(order: MockOrder) {
     setSelectedOrder(order);
@@ -99,51 +126,115 @@ export default function AdminClient() {
     setSelectedOrder(null);
   }
 
+  function handleOpenAddModal() {
+    setEditingProduct(null);
+    setIsProductModalOpen(true);
+  }
+
+  function handleOpenEditModal(product: Product) {
+    setEditingProduct(product);
+    setIsProductModalOpen(true);
+  }
+
+  function handleSaveProduct(data: NewProductInput, editingId?: number) {
+    if (editingId !== undefined) {
+      updateProduct(editingId, data);
+      showToast(`Updated "${data.name}" in catalog.`);
+    } else {
+      addProduct(data);
+      showToast(`Added "${data.name}" to catalog.`);
+    }
+    setIsProductModalOpen(false);
+    setEditingProduct(null);
+  }
+
+  function handleConfirmDelete() {
+    if (!productToDelete) return;
+    const deletedName = productToDelete.name;
+    deleteProduct(productToDelete.id);
+    setProductToDelete(null);
+    showToast(`Deleted "${deletedName}" from catalog.`);
+  }
+
   function handleRestock(productId: number) {
-    setInventory((prev) =>
-      prev.map((item) =>
-        item.id === productId ? { ...item, stock: item.stock + 10 } : item,
-      ),
-    );
+    restockProduct(productId, 10);
     setRestockedIds((prev) => ({ ...prev, [productId]: true }));
   }
 
-  const liveLowStockCount = inventory.filter((item) => item.stock < 5).length;
+  const liveLowStockCount = products.filter((item) => item.stock < 5).length;
 
   return (
     <main className="mx-auto max-w-7xl px-6 py-10 sm:px-8 lg:py-12">
       {/* Header */}
-      <div className="flex flex-col gap-4 border-b border-black/10 pb-8 md:flex-row md:items-end md:justify-between">
+      <div className="flex flex-col gap-5 border-b border-black/10 pb-8 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="font-mono text-xs font-bold tracking-[0.28em] text-[#FF3B30] uppercase">
-            Studio Operations
+            Product Management · Demo Mode
           </p>
           <h1 className="mt-2 font-display text-5xl leading-none font-bold tracking-tight uppercase italic sm:text-6xl">
             Admin Dashboard
           </h1>
           <p className="mt-3 max-w-xl text-sm text-[#6B6B6B]">
-            Real-time overview of Shark Edge drop revenue, customer orders, and
-            studio inventory alerts.
+            Add, edit, restock, or remove catalog SKUs. Changes persist locally
+            and sync immediately to the Shop Grid and 3D Runway Carousel.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-600/25 bg-emerald-500/10 px-4 py-2 font-mono text-xs font-bold tracking-wider text-emerald-700 uppercase">
-            <span
-              className="h-2 w-2 rounded-full bg-emerald-600"
-              aria-hidden="true"
-            />
-            Storefront Live
-          </span>
+          <button
+            type="button"
+            onClick={() => {
+              resetCatalog();
+              showToast("Catalog restored to default 15 items.");
+            }}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-black/15 bg-white px-4 py-2 font-mono text-xs font-bold tracking-wider text-[#111111] uppercase transition-colors hover:border-[#111111]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Reset Demo</span>
+          </button>
+
           <Link
             href="/shop"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-black/15 bg-white px-4 py-2 font-mono text-xs font-bold tracking-widest text-[#111111] uppercase transition-colors hover:border-[#FF3B30] hover:text-[#FF3B30]"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-black/15 bg-white px-4 py-2 font-mono text-xs font-bold tracking-widest text-[#111111] uppercase transition-colors hover:border-[#FF5A1F] hover:text-[#FF5A1F]"
           >
             <span>View Shop</span>
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
+
+          <button
+            type="button"
+            onClick={handleOpenAddModal}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-[#FF5A1F] px-6 py-2.5 font-mono text-xs font-bold tracking-[0.2em] text-white uppercase shadow-[0_12px_28px_rgba(255,90,31,0.3)] transition-colors hover:bg-[#e54b12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Add New Product</span>
+          </button>
         </div>
       </div>
+
+      {/* Status Toast */}
+      <AnimatePresence>
+        {toastMessage ? (
+          <motion.div
+            role="status"
+            aria-live="polite"
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="mt-6 flex items-center justify-between rounded-2xl border border-emerald-600/25 bg-emerald-500/10 px-5 py-3 font-mono text-xs font-semibold text-emerald-800"
+          >
+            <span>{toastMessage}</span>
+            <button
+              type="button"
+              aria-label="Dismiss notification"
+              onClick={() => setToastMessage(null)}
+              className="cursor-pointer text-emerald-900 hover:opacity-70"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       {/* Overview Cards */}
       <section
@@ -194,18 +285,188 @@ export default function AdminClient() {
             </span>
           </div>
           <p className="mt-4 font-display text-4xl font-bold tracking-tight text-[#FF3B30] uppercase italic sm:text-5xl">
-            2
+            {liveLowStockCount}
           </p>
           <p className="mt-2 font-mono text-xs text-[#6B6B6B]">
-            {liveLowStockCount} SKUs currently below 5 units
+            SKUs below 5 units across {products.length} products
           </p>
+        </div>
+      </section>
+
+      {/* Inventory Management Table */}
+      <section
+        aria-labelledby="inventory-heading"
+        className="mt-8 rounded-3xl border border-black/10 bg-white p-6 shadow-sm sm:p-8"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/10 pb-4">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F2F0EB] text-[#111111]">
+              <Package className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h2
+                id="inventory-heading"
+                className="font-display text-2xl font-bold tracking-tight uppercase italic"
+              >
+                Studio Inventory
+              </h2>
+              <p className="font-mono text-xs text-[#6B6B6B]">
+                SKUs with fewer than 5 units are highlighted in red
+              </p>
+            </div>
+          </div>
+          <span className="rounded-full bg-[#F2F0EB] px-3 py-1 font-mono text-[11px] font-bold text-[#111111] uppercase">
+            {products.length} Products
+          </span>
+        </div>
+
+        <div
+          tabIndex={0}
+          role="region"
+          aria-labelledby="inventory-heading"
+          className="mt-5 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]"
+        >
+          <table className="w-full min-w-[740px] border-collapse text-left">
+            <caption className="sr-only">
+              Shark Edge product catalog inventory
+            </caption>
+            <thead>
+              <tr className="border-b border-black/10 font-mono text-[11px] font-bold tracking-[0.2em] text-[#6B6B6B] uppercase">
+                <th scope="col" className="py-3 pr-4">
+                  Image
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Name
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Price
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Stock
+                </th>
+                <th scope="col" className="py-3 pl-4 text-right">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-black/10 text-sm">
+              {products.map((product) => {
+                const isLowStock = product.stock < 5;
+                const wasRestocked = Boolean(restockedIds[product.id]);
+
+                return (
+                  <tr
+                    key={product.id}
+                    className={`transition-colors ${
+                      isLowStock
+                        ? "bg-[#FF3B30]/[0.03] hover:bg-[#FF3B30]/[0.06]"
+                        : "hover:bg-[#F2F0EB]/45"
+                    }`}
+                  >
+                    <td className="py-3 pr-4">
+                      <div className="relative h-14 w-14 overflow-hidden rounded-xl border border-black/10 bg-[#ECEBE7] p-1.5">
+                        <Image
+                          src={product.image}
+                          alt={product.name}
+                          fill
+                          unoptimized={product.image.startsWith("data:")}
+                          sizes="56px"
+                          className="object-contain p-1"
+                        />
+                      </div>
+                    </td>
+                    <th scope="row" className="px-4 py-3 font-normal">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-[#6B6B6B] uppercase">
+                          {product.brand} · {product.category}
+                        </span>
+                        {product.isLimitedEdition ? (
+                          <span className="rounded-full bg-[#FF5A1F]/12 px-2 py-0.5 font-mono text-[9px] font-bold tracking-wider text-[#FF5A1F] uppercase">
+                            Limited
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="font-display text-lg font-bold text-[#111111] uppercase italic">
+                        {product.name}
+                      </p>
+                      {product.material ? (
+                        <p className="font-mono text-[11px] text-[#6B6B6B]">
+                          {product.material}
+                        </p>
+                      ) : null}
+                    </th>
+                    <td className="px-4 py-3 font-mono text-sm font-bold text-[#111111]">
+                      {product.priceFormatted}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-bold ${
+                          isLowStock
+                            ? "bg-[#FF3B30]/12 text-[#FF3B30]"
+                            : "bg-emerald-500/12 text-emerald-700"
+                        }`}
+                      >
+                        <span>
+                          {product.stock}{" "}
+                          {product.stock === 1 ? "unit" : "units"}
+                        </span>
+                        {isLowStock ? (
+                          <span className="text-[10px] uppercase">(Low)</span>
+                        ) : null}
+                      </span>
+                    </td>
+                    <td className="py-3 pl-4 text-right">
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleRestock(product.id)}
+                          aria-label={`Restock ${product.name}`}
+                          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-black/15 bg-white px-3 py-1.5 font-mono text-[11px] font-bold tracking-wider text-[#111111] uppercase transition-colors hover:border-[#111111] hover:bg-[#F2F0EB]"
+                        >
+                          {wasRestocked ? (
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <RefreshCw
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>Restock</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditModal(product)}
+                          aria-label={`Edit ${product.name}`}
+                          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-black/15 bg-white px-3 py-1.5 font-mono text-[11px] font-bold tracking-wider text-[#111111] uppercase transition-colors hover:border-[#FF5A1F] hover:bg-[#FF5A1F] hover:text-white"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Edit</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setProductToDelete(product)}
+                          aria-label={`Delete ${product.name}`}
+                          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#FF3B30]/25 bg-[#FF3B30]/8 px-3 py-1.5 font-mono text-[11px] font-bold tracking-wider text-[#FF3B30] uppercase transition-colors hover:bg-[#FF3B30] hover:text-white"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Delete</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </section>
 
       {/* Recent Orders Table */}
       <section
         aria-labelledby="recent-orders-heading"
-        className="mt-10 rounded-3xl border border-black/10 bg-white p-6 shadow-sm sm:p-8"
+        className="mt-8 rounded-3xl border border-black/10 bg-white p-6 shadow-sm sm:p-8"
       >
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/10 pb-4">
           <div>
@@ -228,7 +489,7 @@ export default function AdminClient() {
           tabIndex={0}
           role="region"
           aria-labelledby="recent-orders-heading"
-          className="mt-5 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF3B30]"
+          className="mt-5 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]"
         >
           <table className="w-full min-w-[680px] border-collapse text-left">
             <caption className="sr-only">
@@ -292,7 +553,7 @@ export default function AdminClient() {
                     <button
                       type="button"
                       onClick={() => handleViewOrder(order)}
-                      className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-black/15 bg-[#F2F0EB]/70 px-3 py-1.5 font-mono text-[11px] font-bold tracking-wider text-[#111111] uppercase transition-colors hover:border-[#111111] hover:bg-[#111111] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF3B30]"
+                      className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-black/15 bg-[#F2F0EB]/70 px-3 py-1.5 font-mono text-[11px] font-bold tracking-wider text-[#111111] uppercase transition-colors hover:border-[#111111] hover:bg-[#111111] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]"
                     >
                       <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>View</span>
@@ -305,132 +566,84 @@ export default function AdminClient() {
         </div>
       </section>
 
-      {/* Inventory Table */}
-      <section
-        aria-labelledby="inventory-heading"
-        className="mt-8 rounded-3xl border border-black/10 bg-white p-6 shadow-sm sm:p-8"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/10 pb-4">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F2F0EB] text-[#111111]">
-              <Package className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div>
-              <h2
-                id="inventory-heading"
-                className="font-display text-2xl font-bold tracking-tight uppercase italic"
-              >
-                Studio Inventory
-              </h2>
-              <p className="font-mono text-xs text-[#6B6B6B]">
-                SKUs with fewer than 5 units are flagged in red
+      {/* Add / Edit Product Modal */}
+      <ProductFormModal
+        open={isProductModalOpen}
+        editingProduct={editingProduct}
+        onClose={() => {
+          setIsProductModalOpen(false);
+          setEditingProduct(null);
+        }}
+        onSave={handleSaveProduct}
+      />
+
+      {/* Delete Confirmation Modal */}
+      <AnimatePresence>
+        {productToDelete ? (
+          <motion.div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-confirm-title"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={(event) => {
+              if (event.target === event.currentTarget) {
+                setProductToDelete(null);
+              }
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={
+                prefersReducedMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, scale: 0.95, y: 12 }
+              }
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={
+                prefersReducedMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, scale: 0.95, y: 12 }
+              }
+              className="w-full max-w-md rounded-3xl border border-black/15 bg-white p-6 text-[#111111] shadow-2xl sm:p-7"
+            >
+              <p className="font-mono text-[11px] font-bold tracking-[0.26em] text-[#FF3B30] uppercase">
+                Confirm Deletion
               </p>
-            </div>
-          </div>
-          <span className="rounded-full bg-[#F2F0EB] px-3 py-1 font-mono text-[11px] font-bold text-[#111111] uppercase">
-            {inventory.length} Products
-          </span>
-        </div>
+              <h2
+                id="delete-confirm-title"
+                className="mt-1 font-display text-3xl font-bold uppercase italic"
+              >
+                Delete {productToDelete.name}?
+              </h2>
+              <p className="mt-2 text-sm text-[#6B6B6B]">
+                This removes the product from your persisted Shark Edge catalog,
+                Shop Grid, and 3D Runway Carousel.
+              </p>
 
-        <div
-          tabIndex={0}
-          role="region"
-          aria-labelledby="inventory-heading"
-          className="mt-5 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF3B30]"
-        >
-          <table className="w-full min-w-[600px] border-collapse text-left">
-            <caption className="sr-only">
-              Shark Edge product catalog inventory
-            </caption>
-            <thead>
-              <tr className="border-b border-black/10 font-mono text-[11px] font-bold tracking-[0.2em] text-[#6B6B6B] uppercase">
-                <th scope="col" className="py-3 pr-4">
-                  Image
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Name
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Stock
-                </th>
-                <th scope="col" className="py-3 pl-4 text-right">
-                  Action
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-black/10 text-sm">
-              {inventory.map((product) => {
-                const isLowStock = product.stock < 5;
-                const wasRestocked = Boolean(restockedIds[product.id]);
-
-                return (
-                  <tr
-                    key={product.id}
-                    className={`transition-colors ${
-                      isLowStock
-                        ? "bg-[#FF3B30]/[0.03] hover:bg-[#FF3B30]/[0.06]"
-                        : "hover:bg-[#F2F0EB]/45"
-                    }`}
-                  >
-                    <td className="py-3 pr-4">
-                      <div className="relative h-14 w-14 overflow-hidden rounded-xl border border-black/10 bg-[#ECEBE7] p-1.5">
-                        <Image
-                          src={product.image}
-                          alt={product.name}
-                          fill
-                          sizes="56px"
-                          className="object-contain p-1"
-                        />
-                      </div>
-                    </td>
-                    <th scope="row" className="px-4 py-3 font-normal">
-                      <p className="font-mono text-[10px] font-bold tracking-[0.2em] text-[#6B6B6B] uppercase">
-                        {product.brand}
-                      </p>
-                      <p className="font-display text-lg font-bold text-[#111111] uppercase italic">
-                        {product.name}
-                      </p>
-                    </th>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-bold ${
-                          isLowStock
-                            ? "bg-[#FF3B30]/12 text-[#FF3B30]"
-                            : "bg-emerald-500/12 text-emerald-700"
-                        }`}
-                      >
-                        <span>
-                          {product.stock}{" "}
-                          {product.stock === 1 ? "unit" : "units"}
-                        </span>
-                        {isLowStock ? (
-                          <span className="text-[10px] uppercase">
-                            (Low)
-                          </span>
-                        ) : null}
-                      </span>
-                    </td>
-                    <td className="py-3 pl-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleRestock(product.id)}
-                        className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-black/15 bg-white px-3.5 py-1.5 font-mono text-[11px] font-bold tracking-wider text-[#111111] uppercase transition-colors hover:border-[#FF3B30] hover:bg-[#FF3B30] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF3B30]"
-                      >
-                        {wasRestocked ? (
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        <span>{wasRestocked ? "Restock (+10)" : "Restock"}</span>
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              <div className="mt-6 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setProductToDelete(null)}
+                  className="inline-flex min-h-10 cursor-pointer items-center rounded-xl border border-black/15 bg-white px-5 py-2 font-mono text-xs font-bold tracking-widest uppercase hover:border-[#111111]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmDelete}
+                  className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-[#FF3B30] px-5 py-2 font-mono text-xs font-bold tracking-widest text-white uppercase hover:bg-[#e33227]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Delete Product</span>
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       {/* Order Detail Native Modal */}
       <dialog

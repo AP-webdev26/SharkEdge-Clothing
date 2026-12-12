@@ -302,6 +302,7 @@ export default function CheckoutClient() {
                           src={product.image}
                           alt={product.name}
                           fill
+                          unoptimized={product.image.startsWith("data:")}
                           sizes="48px"
                           className="object-contain"
                         />
@@ -736,6 +737,7 @@ export default function CheckoutClient() {
                             src={product.image}
                             alt={product.name}
                             fill
+                            unoptimized={product.image.startsWith("data:")}
                             sizes="56px"
                             className="object-contain"
                           />

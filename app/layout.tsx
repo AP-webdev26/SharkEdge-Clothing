@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Oswald } from "next/font/google";
 import CartDrawer from "@/components/CartDrawer";
+import ProductStoreHydrator from "@/components/ProductStoreHydrator";
 import "./globals.css";
 
 const inter = Inter({
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${oswald.variable} antialiased`}
     >
       <body className="bg-[#F2F0EB] text-[#111111] font-sans antialiased">
+        <ProductStoreHydrator />
         {children}
         <CartDrawer />
       </body>

@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -20,7 +21,7 @@ import {
   type PanInfo,
 } from "framer-motion";
 import { Pause, Play } from "lucide-react";
-import { LIMITED_PRODUCTS } from "@/lib/products";
+import { useProductStore } from "@/lib/useProductStore";
 
 interface RunwayCarouselProps {
   virtualIndex: number;
@@ -33,19 +34,21 @@ interface RunwayCarouselProps {
   }) => void;
 }
 
-const TOTAL = LIMITED_PRODUCTS.length;
-const STEP_ANGLE = 360 / TOTAL;
 const AUTOPLAY_MS = 5000;
 
-function getCircularDistance(a: number, b: number): number {
+function getCircularDistance(a: number, b: number, total: number): number {
   const diff = Math.abs(a - b);
-  return Math.min(diff, TOTAL - diff);
+  return Math.min(diff, total - diff);
 }
 
-function getShortestDelta(fromIndex: number, toIndex: number): number {
+function getShortestDelta(
+  fromIndex: number,
+  toIndex: number,
+  total: number,
+): number {
   let delta = toIndex - fromIndex;
-  if (delta > TOTAL / 2) delta -= TOTAL;
-  if (delta < -TOTAL / 2) delta += TOTAL;
+  if (delta > total / 2) delta -= total;
+  if (delta < -total / 2) delta += total;
   return delta;
 }
 
@@ -57,6 +60,13 @@ export default function RunwayCarousel({
   onStageCursorChange,
 }: RunwayCarouselProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
+  const products = useProductStore((state) => state.products);
+  const limitedProducts = useMemo(
+    () => products.filter((product) => product.isLimitedEdition),
+    [products],
+  );
+  const total = limitedProducts.length;
+  const stepAngle = total > 0 ? 360 / total : 60;
 
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -248,10 +258,10 @@ export default function RunwayCarousel({
             : { x: watermarkDragX, willChange: "transform" }
         }
         animate={
-          disable3DTilt
+          disable3DTilt || total === 0
             ? undefined
             : {
-                translateX: `${-((virtualIndex % TOTAL) * 1.8)}%`,
+                translateX: `${-((virtualIndex % total) * 1.8)}%`,
               }
         }
         transition={{ type: "spring", stiffness: 110, damping: 24 }}
@@ -309,7 +319,7 @@ export default function RunwayCarousel({
           <motion.div
             animate={{
               z: -radius,
-              rotateY: -virtualIndex * STEP_ANGLE,
+              rotateY: -virtualIndex * stepAngle,
             }}
             transition={
               prefersReducedMotion
@@ -327,8 +337,8 @@ export default function RunwayCarousel({
             }}
             className="relative flex h-[230px] w-[180px] items-center justify-center sm:h-[320px] sm:w-[250px] lg:h-[380px] lg:w-[290px]"
           >
-            {LIMITED_PRODUCTS.map((product, index) => {
-              const dist = getCircularDistance(index, activeIndex);
+            {limitedProducts.map((product, index) => {
+              const dist = getCircularDistance(index, activeIndex, total);
               const isActive = dist === 0;
               const isHovered = hoveredIndex === index;
               const isSoldOut = product.stock === 0;
@@ -351,7 +361,7 @@ export default function RunwayCarousel({
                 <motion.div
                   key={product.id}
                   style={{
-                    transform: `rotateY(${index * STEP_ANGLE}deg) translateZ(${radius}px)`,
+                    transform: `rotateY(${index * stepAngle}deg) translateZ(${radius}px)`,
                     transformStyle: "preserve-3d",
                     willChange: "transform",
                   }}
@@ -392,7 +402,7 @@ export default function RunwayCarousel({
                     onClick={() => {
                       if (suppressClickRef.current) return;
                       if (!isActive) {
-                        onStep(getShortestDelta(activeIndex, index));
+                        onStep(getShortestDelta(activeIndex, index, total));
                       }
                     }}
                     animate={{
@@ -423,6 +433,7 @@ export default function RunwayCarousel({
                         src={product.image}
                         alt={`${product.brand} ${product.name}`}
                         fill
+                        unoptimized={product.image.startsWith("data:")}
                         draggable={false}
                         priority={index < 3}
                         sizes="(max-width: 639px) 180px, (max-width: 1023px) 250px, 290px"
@@ -507,7 +518,7 @@ export default function RunwayCarousel({
           </span>
 
           <div className="flex flex-1 gap-1.5">
-            {LIMITED_PRODUCTS.map((product, index) => {
+            {limitedProducts.map((product, index) => {
               const isSegmentActive = index === activeIndex;
               return (
                 <button
@@ -515,7 +526,9 @@ export default function RunwayCarousel({
                   type="button"
                   aria-label={`Jump to look ${index + 1}: ${product.name}`}
                   aria-current={isSegmentActive ? "true" : undefined}
-                  onClick={() => onStep(getShortestDelta(activeIndex, index))}
+                  onClick={() =>
+                    onStep(getShortestDelta(activeIndex, index, total))
+                  }
                   className="relative h-5 flex-1 cursor-pointer py-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#111111]"
                 >
                   <span className="relative block h-[3px] w-full overflow-hidden rounded-full bg-black/12">
@@ -543,7 +556,7 @@ export default function RunwayCarousel({
           </div>
 
           <span className="font-mono text-[11px] font-medium tracking-widest text-[#6B6B6B] tabular-nums">
-            {String(TOTAL).padStart(2, "0")}
+            {String(total).padStart(2, "0")}
           </span>
         </div>
       </div>

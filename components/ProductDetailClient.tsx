@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import type { Product, ProductSize } from "@/lib/products";
 import { useCartStore } from "@/lib/store";
+import { useProductStore } from "@/lib/useProductStore";
 
 const DETAIL_SIZES: ProductSize[] = ["S", "M", "L", "XL"];
 
@@ -108,25 +109,28 @@ const MOCK_REVIEWS = [
 ];
 
 interface ProductDetailClientProps {
-  product: Product;
+  productId: number;
+  fallbackProduct?: Product;
 }
 
 export default function ProductDetailClient({
-  product,
+  productId,
+  fallbackProduct,
 }: ProductDetailClientProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
+  const storeProduct = useProductStore((state) =>
+    state.products.find((item) => item.id === productId),
+  );
+  const hasHydrated = useProductStore((state) => state.hasHydrated);
+  const product = storeProduct ?? (hasHydrated ? undefined : fallbackProduct);
+
   const addItem = useCartStore((state) => state.addItem);
   const openCart = useCartStore((state) => state.openCart);
   const wishlist = useCartStore((state) => state.wishlist);
   const toggleWishlist = useCartStore((state) => state.toggleWishlist);
 
-  const isSoldOut = product.stock <= 0;
-  const firstAvailableSize =
-    DETAIL_SIZES.find((size) => !product.outOfStockSizes?.includes(size)) ??
-    "M";
-
-  const [selectedSize, setSelectedSize] =
-    useState<ProductSize>(firstAvailableSize);
+  const [selectedSize, setSelectedSize] = useState<ProductSize>("M");
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [helpfulVotes, setHelpfulVotes] = useState<Record<string, boolean>>({});
 
@@ -135,6 +139,40 @@ export default function ProductDetailClient({
   const magY = useMotionValue(0);
   const smoothMagX = useSpring(magX, { stiffness: 220, damping: 16 });
   const smoothMagY = useSpring(magY, { stiffness: 220, damping: 16 });
+
+  if (!product) {
+    return (
+      <main className="mx-auto max-w-4xl px-6 py-16 text-center sm:px-8">
+        <p className="font-mono text-xs font-bold tracking-[0.28em] text-[#FF3B30] uppercase">
+          Catalog Archive
+        </p>
+        <h1 className="mt-2 font-display text-5xl font-bold uppercase italic">
+          Product Not Found
+        </h1>
+        <p className="mt-3 text-sm text-[#6B6B6B]">
+          This item may have been removed or is no longer in the catalog.
+        </p>
+        <Link
+          href="/shop"
+          className="mt-6 inline-flex min-h-11 items-center rounded-full bg-[#111111] px-7 py-2.5 font-mono text-xs font-bold tracking-[0.22em] text-white uppercase transition-colors hover:bg-[#FF3B30]"
+        >
+          Back to Shop
+        </Link>
+      </main>
+    );
+  }
+
+  const isSoldOut = product.stock <= 0;
+  const activeSize =
+    !isSoldOut && product.outOfStockSizes?.includes(selectedSize)
+      ? (DETAIL_SIZES.find((s) => !product.outOfStockSizes?.includes(s)) ??
+        selectedSize)
+      : selectedSize;
+
+  const allImages = [product.image, ...(product.galleryImages ?? [])].filter(
+    Boolean,
+  );
+  const displayedImage = allImages[selectedImageIndex] ?? product.image;
 
   const isWishlisted = wishlist.includes(product.id);
   const hasDiscount = product.originalPrice > product.price;
@@ -162,8 +200,8 @@ export default function ProductDetailClient({
   }
 
   function handleAddToCart() {
-    if (isSoldOut) return;
-    addItem(product, selectedSize, quantity);
+    if (isSoldOut || !product) return;
+    addItem(product, activeSize, quantity);
     openCart();
   }
 
@@ -219,9 +257,10 @@ export default function ProductDetailClient({
 
           <div className="relative mx-auto aspect-square w-full max-w-[520px]">
             <Image
-              src={product.image}
+              src={displayedImage}
               alt={`${product.brand} ${product.name}`}
               fill
+              unoptimized={displayedImage.startsWith("data:")}
               priority
               sizes="(max-width: 1023px) 90vw, 45vw"
               className={`object-contain drop-shadow-[0_28px_36px_rgba(17,17,17,0.18)] ${
@@ -229,6 +268,33 @@ export default function ProductDetailClient({
               }`}
             />
           </div>
+
+          {allImages.length > 1 ? (
+            <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+              {allImages.map((imgSrc, idx) => (
+                <button
+                  key={`${imgSrc.slice(0, 32)}-${idx}`}
+                  type="button"
+                  onClick={() => setSelectedImageIndex(idx)}
+                  aria-label={`View product image ${idx + 1}`}
+                  className={`relative h-16 w-16 cursor-pointer overflow-hidden rounded-xl border bg-white p-1 transition-all ${
+                    idx === selectedImageIndex
+                      ? "border-[#FF3B30] ring-2 ring-[#FF3B30]/30"
+                      : "border-black/10 opacity-75 hover:opacity-100"
+                  }`}
+                >
+                  <Image
+                    src={imgSrc}
+                    alt=""
+                    fill
+                    unoptimized={imgSrc.startsWith("data:")}
+                    sizes="64px"
+                    className="object-contain p-1"
+                  />
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         {/* Right: Product Info & Purchase Controls */}
@@ -300,6 +366,17 @@ export default function ProductDetailClient({
             {product.description}
           </p>
 
+          {product.material ? (
+            <div className="flex items-center justify-between rounded-xl border border-black/10 bg-[#F2F0EB]/60 px-4 py-2.5 font-mono text-xs">
+              <span className="font-bold tracking-wider text-[#6B6B6B] uppercase">
+                Material / Fabric
+              </span>
+              <span className="font-semibold text-[#111111]">
+                {product.material}
+              </span>
+            </div>
+          ) : null}
+
           {/* Size Selector (S, M, L, XL) */}
           <div>
             <div className="mb-3 flex items-center justify-between">
@@ -315,7 +392,7 @@ export default function ProductDetailClient({
               {DETAIL_SIZES.map((size) => {
                 const isSizeOutOfStock =
                   isSoldOut || Boolean(product.outOfStockSizes?.includes(size));
-                const isSelected = !isSizeOutOfStock && selectedSize === size;
+                const isSelected = !isSizeOutOfStock && activeSize === size;
 
                 return (
                   <button

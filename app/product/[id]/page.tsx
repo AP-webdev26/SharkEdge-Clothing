@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
@@ -17,19 +18,29 @@ export default async function ProductDetailPage({
 }) {
   const { id } = await params;
   const numericId = Number(id);
-  const product = Number.isInteger(numericId)
-    ? getProductById(numericId)
-    : undefined;
 
-  if (!product) {
+  if (!Number.isInteger(numericId) || numericId <= 0) {
     notFound();
   }
+
+  const fallbackProduct = getProductById(numericId);
 
   return (
     <div className="flex min-h-dvh flex-col bg-[#F2F0EB] text-[#111111]">
       <Navbar className="sticky top-0 z-40" />
       <div className="flex-1">
-        <ProductDetailClient product={product} />
+        <Suspense
+          fallback={
+            <main className="mx-auto max-w-7xl px-6 py-12 font-mono text-xs tracking-widest text-[#6B6B6B] uppercase sm:px-8">
+              Loading product...
+            </main>
+          }
+        >
+          <ProductDetailClient
+            productId={numericId}
+            fallbackProduct={fallbackProduct}
+          />
+        </Suspense>
       </div>
       <Footer />
     </div>

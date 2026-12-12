@@ -1,14 +1,16 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import RunwayCarousel from "@/components/RunwayCarousel";
 import RightPanel, { type GarmentSize } from "@/components/RightPanel";
 import CustomCursor, { type CursorMode } from "@/components/CustomCursor";
-import { LIMITED_PRODUCTS, type Product } from "@/lib/products";
+import type { Product } from "@/lib/products";
 import { useCartStore } from "@/lib/store";
+import { useProductStore } from "@/lib/useProductStore";
 
 interface FlyingBagItem {
   flightId: number;
@@ -24,10 +26,15 @@ interface FlyingBagItem {
   height: number;
 }
 
-const TOTAL = LIMITED_PRODUCTS.length;
-
 export default function OutfitExperience() {
   const prefersReducedMotion = Boolean(useReducedMotion());
+
+  const products = useProductStore((state) => state.products);
+  const limitedProducts = useMemo(
+    () => products.filter((product) => product.isLimitedEdition),
+    [products],
+  );
+  const total = limitedProducts.length;
 
   const addItem = useCartStore((state) => state.addItem);
   const isCartOpen = useCartStore((state) => state.isCartOpen);
@@ -45,8 +52,8 @@ export default function OutfitExperience() {
   const activeImageRef = useRef<HTMLDivElement>(null);
   const flightCounterRef = useRef(0);
 
-  const activeIndex = ((virtualIndex % TOTAL) + TOTAL) % TOTAL;
-  const activeProduct = LIMITED_PRODUCTS[activeIndex];
+  const activeIndex = total > 0 ? ((virtualIndex % total) + total) % total : 0;
+  const activeProduct = limitedProducts[activeIndex];
 
   const handleStep = useCallback((delta: number) => {
     setVirtualIndex((curr) => curr + delta);
@@ -113,23 +120,51 @@ export default function OutfitExperience() {
       />
 
       <main className="relative h-[54dvh] min-h-[320px] w-full min-w-0 shrink-0 overflow-hidden md:h-full md:flex-1">
-        <RunwayCarousel
-          virtualIndex={virtualIndex}
-          activeIndex={activeIndex}
-          onStep={handleStep}
-          activeImageRef={activeImageRef}
-          onStageCursorChange={setStageCursor}
-        />
+        {activeProduct ? (
+          <RunwayCarousel
+            virtualIndex={virtualIndex}
+            activeIndex={activeIndex}
+            onStep={handleStep}
+            activeImageRef={activeImageRef}
+            onStageCursorChange={setStageCursor}
+          />
+        ) : (
+          <div className="studio-floor-grid flex h-full w-full flex-col items-center justify-center px-6 text-center">
+            <p className="font-display text-4xl font-bold uppercase italic">
+              No Limited Drops Active
+            </p>
+            <p className="mt-2 max-w-md text-sm text-[#6B6B6B]">
+              Mark a product as Limited Edition in the Admin Dashboard or browse
+              the full Shop Collection.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                href="/shop"
+                className="inline-flex min-h-10 items-center rounded-full bg-[#FF3B30] px-6 py-2 font-mono text-xs font-bold tracking-widest text-white uppercase"
+              >
+                Shop Collection
+              </Link>
+              <Link
+                href="/admin"
+                className="inline-flex min-h-10 items-center rounded-full border border-black/15 bg-white px-6 py-2 font-mono text-xs font-bold tracking-widest uppercase"
+              >
+                Open Admin
+              </Link>
+            </div>
+          </div>
+        )}
       </main>
 
-      <RightPanel
-        product={activeProduct}
-        activeIndex={activeIndex}
-        totalItems={TOTAL}
-        onStep={handleStep}
-        onAddToBag={handleAddToBag}
-        onAddButtonHoverChange={setIsAddHovered}
-      />
+      {activeProduct ? (
+        <RightPanel
+          product={activeProduct}
+          activeIndex={activeIndex}
+          totalItems={total}
+          onStep={handleStep}
+          onAddToBag={handleAddToBag}
+          onAddButtonHoverChange={setIsAddHovered}
+        />
+      ) : null}
 
       {/* Fly-to-Cart Clones */}
       {flyingItems.map((clone) => (
@@ -169,6 +204,7 @@ export default function OutfitExperience() {
             src={clone.product.image}
             alt=""
             fill
+            unoptimized={clone.product.image.startsWith("data:")}
             sizes="290px"
             className="object-contain"
           />

@@ -76,6 +76,7 @@ export default function CartDrawer() {
                       src={product.image}
                       alt={`${product.brand} ${product.name}`}
                       fill
+                      unoptimized={product.image.startsWith("data:")}
                       sizes="80px"
                       className="object-contain p-1"
                     />

@@ -8,15 +8,15 @@ import { Heart, ShoppingBag, SlidersHorizontal, X } from "lucide-react";
 import {
   ALL_PRODUCT_SIZES,
   PRODUCT_CATEGORIES,
-  PRODUCTS,
   type Product,
   type ProductCategory,
   type ProductSize,
 } from "@/lib/products";
 import { useCartStore } from "@/lib/store";
+import { useProductStore } from "@/lib/useProductStore";
 
-const MIN_PRICE = 800;
-const MAX_PRICE = 2500;
+const MIN_PRICE = 500;
+const BASE_MAX_PRICE = 2500;
 
 function getDefaultQuickAddSize(product: Product): ProductSize {
   const firstAvailable = product.sizes.find(
@@ -31,21 +31,35 @@ export default function ShopClient() {
   const filterParam = searchParams.get("filter");
   const isLimitedParam = filterParam === "limited";
 
+  const products = useProductStore((state) => state.products);
   const addItem = useCartStore((state) => state.addItem);
   const openCart = useCartStore((state) => state.openCart);
   const wishlist = useCartStore((state) => state.wishlist);
   const toggleWishlist = useCartStore((state) => state.toggleWishlist);
 
+  const dynamicMaxPrice = useMemo(() => {
+    const highest = products.reduce(
+      (max, p) => (p.price > max ? p.price : max),
+      BASE_MAX_PRICE,
+    );
+    return Math.ceil(highest / 100) * 100;
+  }, [products]);
+
   const [selectedCategories, setSelectedCategories] = useState<
     ProductCategory[]
   >([]);
-  const [maxPrice, setMaxPrice] = useState<number>(MAX_PRICE);
+  const [maxPriceLimit, setMaxPriceLimit] = useState<number | null>(null);
   const [selectedSizes, setSelectedSizes] = useState<ProductSize[]>([]);
   const limitedOnly = isLimitedParam;
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
+  const effectiveMaxPrice =
+    maxPriceLimit !== null && maxPriceLimit < dynamicMaxPrice
+      ? maxPriceLimit
+      : dynamicMaxPrice;
+
   const filteredProducts = useMemo(() => {
-    return PRODUCTS.filter((product) => {
+    return products.filter((product) => {
       if (limitedOnly && !product.isLimitedEdition) return false;
 
       if (
@@ -55,7 +69,7 @@ export default function ShopClient() {
         return false;
       }
 
-      if (product.price > maxPrice) return false;
+      if (product.price > effectiveMaxPrice) return false;
 
       if (selectedSizes.length > 0) {
         const matchesAvailableSize = selectedSizes.some(
@@ -68,12 +82,18 @@ export default function ShopClient() {
 
       return true;
     });
-  }, [limitedOnly, maxPrice, selectedCategories, selectedSizes]);
+  }, [
+    effectiveMaxPrice,
+    limitedOnly,
+    products,
+    selectedCategories,
+    selectedSizes,
+  ]);
 
   const activeFilterCount =
     selectedCategories.length +
     selectedSizes.length +
-    (maxPrice < MAX_PRICE ? 1 : 0) +
+    (effectiveMaxPrice < dynamicMaxPrice ? 1 : 0) +
     (limitedOnly ? 1 : 0);
 
   function toggleCategory(category: ProductCategory) {
@@ -103,7 +123,7 @@ export default function ShopClient() {
   function clearAllFilters() {
     setSelectedCategories([]);
     setSelectedSizes([]);
-    setMaxPrice(MAX_PRICE);
+    setMaxPriceLimit(null);
     if (isLimitedParam) {
       router.replace("/shop", { scroll: false });
     }
@@ -148,7 +168,7 @@ export default function ShopClient() {
           </button>
 
           <p className="font-mono text-xs font-semibold tracking-widest text-[#6B6B6B] uppercase tabular-nums">
-            Showing {filteredProducts.length} of {PRODUCTS.length}
+            Showing {filteredProducts.length} of {products.length}
           </p>
         </div>
       </div>
@@ -239,7 +259,7 @@ export default function ShopClient() {
                       </span>
                       <span className="font-mono text-[11px] text-[#6B6B6B]">
                         {
-                          PRODUCTS.filter((p) => p.category === category)
+                          products.filter((p) => p.category === category)
                             .length
                         }
                       </span>
@@ -259,22 +279,22 @@ export default function ShopClient() {
                   Max Price
                 </label>
                 <span className="font-mono text-xs font-bold text-[#111111] tabular-nums">
-                  ₹{maxPrice.toLocaleString("en-IN")}
+                  ₹{effectiveMaxPrice.toLocaleString("en-IN")}
                 </span>
               </div>
               <input
                 id="filter-price-range"
                 type="range"
                 min={MIN_PRICE}
-                max={MAX_PRICE}
+                max={dynamicMaxPrice}
                 step={50}
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(Number(e.target.value))}
+                value={effectiveMaxPrice}
+                onChange={(e) => setMaxPriceLimit(Number(e.target.value))}
                 className="w-full cursor-pointer accent-[#FF3B30]"
               />
               <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] text-[#6B6B6B]">
                 <span>₹{MIN_PRICE.toLocaleString("en-IN")}</span>
-                <span>₹{MAX_PRICE.toLocaleString("en-IN")}</span>
+                <span>₹{dynamicMaxPrice.toLocaleString("en-IN")}</span>
               </div>
             </div>
 
@@ -398,6 +418,7 @@ export default function ShopClient() {
                           src={product.image}
                           alt={`${product.brand} ${product.name}`}
                           fill
+                          unoptimized={product.image.startsWith("data:")}
                           sizes="(max-width: 639px) 90vw, (max-width: 1279px) 45vw, 30vw"
                           className={`object-contain transition-transform duration-300 ease-out group-hover:scale-105 ${
                             isSoldOut ? "opacity-55 grayscale-[40%]" : ""

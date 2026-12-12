@@ -12,6 +12,8 @@ export interface Product {
   discountPercent?: number;
   isNew?: boolean;
   image: string;
+  galleryImages?: string[];
+  material?: string;
   description: string;
   sizes: ProductSize[];
   outOfStockSizes?: ProductSize[];
@@ -39,6 +41,7 @@ export const PRODUCTS: Product[] = [
     discountPercent: 20,
     isNew: true,
     image: "/images/Chelsea Jacket.png",
+    material: "320gsm Brushed Poly-Tricot",
     description:
       "Cobalt stadium track shell tailored with contrast shoulder piping, brushed tricot lining, and stand collar.",
     sizes: ["S", "M", "L", "XL", "XXL"],
@@ -57,6 +60,7 @@ export const PRODUCTS: Product[] = [
     discountPercent: 20,
     isNew: true,
     image: "/images/Red Jacket.png",
+    material: "Water-Repellent Nylon Ripstop",
     description:
       "Storm-sealed crimson windbreaker engineered with articulated raglan sleeves and breathable mesh back vents.",
     sizes: ["S", "M", "L", "XL"],
@@ -75,6 +79,7 @@ export const PRODUCTS: Product[] = [
     discountPercent: 20,
     isNew: true,
     image: "/images/Spiderman Tee.png",
+    material: "4-Way Stretch Poly-Elastane",
     description:
       "Four-way stretch graphic compression jersey built for high-intensity training and bold street layering.",
     sizes: ["S", "M", "L", "XL"],
@@ -92,6 +97,7 @@ export const PRODUCTS: Product[] = [
     priceFormatted: "₹2,499",
     isNew: false,
     image: "/images/White shark jacket.png",
+    material: "Matte Bonded Micro-Twill",
     description:
       "Matte chalk-white archive shell finished with signature Shark Edge chest crest and concealed zip pockets.",
     sizes: ["S", "M", "L", "XL"],
@@ -110,6 +116,7 @@ export const PRODUCTS: Product[] = [
     discountPercent: 20,
     isNew: true,
     image: "/images/YellowandwhiteJacket.png",
+    material: "Double-Knit Interlock Polyester",
     description:
       "Dual-tone canary and ivory performance outer layer with structured rib cuffs and tonal storm zip.",
     sizes: ["S", "M", "L", "XL", "XXL"],
@@ -128,6 +135,7 @@ export const PRODUCTS: Product[] = [
     discountPercent: 20,
     isNew: true,
     image: "/images/Black shark tee.png",
+    material: "280gsm Heavyweight Combed Cotton",
     description:
       "280gsm heavyweight combed cotton boxy tee featuring crisp Shark Edge back-to-front graphic print.",
     sizes: ["S", "M", "L", "XL", "XXL"],
@@ -146,6 +154,7 @@ export const PRODUCTS: Product[] = [
     discountPercent: 20,
     isNew: false,
     image: "/images/Blue Trackpant.png",
+    material: "Double-Knit Performance Blend",
     description:
       "Streamlined athletic cut in deep cobalt double-knit fabric with ankle zips and reinforced knee seams.",
     sizes: ["S", "M", "L", "XL"],
@@ -163,6 +172,7 @@ export const PRODUCTS: Product[] = [
     priceFormatted: "₹1,499",
     isNew: true,
     image: "/images/Beige Trackpant.png",
+    material: "420gsm Loopback French Terry",
     description:
       "Warm stone brushed-fleece joggers with high-rise elastic waistband and clean tapered leg profile.",
     sizes: ["S", "M", "L", "XL"],
@@ -180,6 +190,7 @@ export const PRODUCTS: Product[] = [
     priceFormatted: "₹2,299",
     isNew: false,
     image: "/images/Black addidas jacket.png",
+    material: "Recycled Poly-Ripstop & Mesh",
     description:
       "All-black technical track jacket featuring matte tonal sleeve striping and moisture-wicking lining.",
     sizes: ["S", "M", "L", "XL", "XXL"],
@@ -198,6 +209,7 @@ export const PRODUCTS: Product[] = [
     discountPercent: 20,
     isNew: false,
     image: "/images/BeigeNike.png",
+    material: "380gsm Spacer Tech Fleece",
     description:
       "Lightweight thermal-bonded neutral beige pullover built for cool-weather recovery and clean layering.",
     sizes: ["S", "M", "L", "XL"],
@@ -215,6 +227,7 @@ export const PRODUCTS: Product[] = [
     priceFormatted: "₹1,099",
     isNew: true,
     image: "/images/BlackandredTee.png",
+    material: "Micro-Perforated Piqué Jersey",
     description:
       "Contrast pitch-black and sport-red paneled training tee with micro-perforated side gussets.",
     sizes: ["S", "M", "L", "XL", "XXL"],
@@ -233,6 +246,7 @@ export const PRODUCTS: Product[] = [
     discountPercent: 20,
     isNew: false,
     image: "/images/Grey Sportstee.png",
+    material: "Dri-Fit Heather Modal Jersey",
     description:
       "Featherweight heather-grey performance jersey with ergonomic flatlock seams and quick-dry finish.",
     sizes: ["S", "M", "L", "XL"],
@@ -250,6 +264,7 @@ export const PRODUCTS: Product[] = [
     priceFormatted: "₹1,699",
     isNew: false,
     image: "/images/military joggers.png",
+    material: "Heavyweight Cotton Ripstop",
     description:
       "Olive-camo utility joggers outfitted with articulated cargo pockets and drawcord storm cuffs.",
     sizes: ["S", "M", "L", "XL"],
@@ -268,6 +283,7 @@ export const PRODUCTS: Product[] = [
     discountPercent: 20,
     isNew: true,
     image: "/images/white lower adidas.png",
+    material: "Woven Crinkle Nylon",
     description:
       "Crisp chalk-white sideline track bottoms with contrast black side stripes and mesh pocket bags.",
     sizes: ["S", "M", "L", "XL", "XXL"],
@@ -286,6 +302,7 @@ export const PRODUCTS: Product[] = [
     discountPercent: 20,
     isNew: true,
     image: "/images/Yellow Jacket.png",
+    material: "Windproof Coated Ripstop",
     description:
       "High-visibility solar-yellow ripstop shell engineered for outdoor sprints and transitional weather.",
     sizes: ["S", "M", "L", "XL"],

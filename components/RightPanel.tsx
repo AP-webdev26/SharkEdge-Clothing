@@ -20,10 +20,10 @@ import type { Product, ProductSize } from "@/lib/products";
 
 export type GarmentSize = ProductSize;
 
-const PRODUCT_SPECS = [
-  "• 460gsm brushed fleece",
-  "• Oversized fit",
-  "• Ribbed cuffs",
+const DEFAULT_SPECS = [
+  "460gsm studio construction",
+  "Oversized editorial fit",
+  "Reinforced hardware & cuffs",
 ];
 
 interface RightPanelProps {
@@ -240,8 +240,11 @@ export default function RightPanel({
               className="overflow-hidden"
             >
               <ul className="mt-2.5 flex flex-col gap-1.5 text-xs font-medium text-[#6B6B6B]">
-                {PRODUCT_SPECS.map((spec) => (
-                  <li key={spec}>{spec}</li>
+                {(product.material
+                  ? [product.material, ...DEFAULT_SPECS.slice(1)]
+                  : DEFAULT_SPECS
+                ).map((spec) => (
+                  <li key={spec}>• {spec}</li>
                 ))}
               </ul>
             </motion.div>

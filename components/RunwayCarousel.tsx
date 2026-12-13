@@ -73,6 +73,7 @@ export default function RunwayCarousel({
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);
   const [isInsideStage, setIsInsideStage] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [isTouchDevice, setIsTouchDevice] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const lastWheelAtRef = useRef(0);
@@ -93,25 +94,33 @@ export default function RunwayCarousel({
 
   useEffect(() => {
     const mobileQuery = window.matchMedia("(max-width: 768px)");
+    const coarseQuery = window.matchMedia("(pointer: coarse)");
     const rafId = window.requestAnimationFrame(() => {
       setIsMobile(mobileQuery.matches);
+      setIsTouchDevice(coarseQuery.matches);
     });
 
-    const handleChange = (event: MediaQueryListEvent) => {
+    const handleMobileChange = (event: MediaQueryListEvent) => {
       setIsMobile(event.matches);
     };
+    const handleCoarseChange = (event: MediaQueryListEvent) => {
+      setIsTouchDevice(event.matches);
+    };
 
-    mobileQuery.addEventListener("change", handleChange);
+    mobileQuery.addEventListener("change", handleMobileChange);
+    coarseQuery.addEventListener("change", handleCoarseChange);
     return () => {
       window.cancelAnimationFrame(rafId);
-      mobileQuery.removeEventListener("change", handleChange);
+      mobileQuery.removeEventListener("change", handleMobileChange);
+      coarseQuery.removeEventListener("change", handleCoarseChange);
     };
   }, []);
 
   const radius = isMobile ? 240 : 400;
+  const disable3DTilt = prefersReducedMotion || isMobile || isTouchDevice;
 
   useEffect(() => {
-    if (isMobile) {
+    if (isMobile || isTouchDevice) {
       onStageCursorChange({ active: false, mode: "default" });
       return;
     }
@@ -125,7 +134,14 @@ export default function RunwayCarousel({
       active: isInsideStage,
       mode,
     });
-  }, [hoveredIndex, isDragging, isInsideStage, isMobile, onStageCursorChange]);
+  }, [
+    hoveredIndex,
+    isDragging,
+    isInsideStage,
+    isMobile,
+    isTouchDevice,
+    onStageCursorChange,
+  ]);
 
   const autoplayPaused =
     !isAutoPlaying || prefersReducedMotion || isDragging || hoveredIndex !== null;
@@ -139,7 +155,14 @@ export default function RunwayCarousel({
   }, [autoplayPaused, onStep]);
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
-    if (isMobile || event.pointerType === "touch" || !stageRef.current) return;
+    if (
+      isMobile ||
+      isTouchDevice ||
+      event.pointerType === "touch" ||
+      !stageRef.current
+    ) {
+      return;
+    }
     setIsInsideStage(true);
 
     if (!prefersReducedMotion) {
@@ -153,7 +176,7 @@ export default function RunwayCarousel({
     setIsInsideStage(false);
     setHoveredIndex(null);
     setIsDragging(false);
-    if (!isMobile) {
+    if (!isMobile && !isTouchDevice) {
       parallaxX.set(0);
       parallaxY.set(0);
     }
@@ -187,7 +210,7 @@ export default function RunwayCarousel({
     _event: MouseEvent | globalThis.PointerEvent | TouchEvent,
     info: PanInfo,
   ) {
-    if (prefersReducedMotion || isMobile) return;
+    if (prefersReducedMotion || isMobile || isTouchDevice) return;
     dragOffsetX.set(info.offset.x);
   }
 
@@ -196,7 +219,7 @@ export default function RunwayCarousel({
     info: PanInfo,
   ) {
     setIsDragging(false);
-    if (!isMobile) {
+    if (!isMobile && !isTouchDevice) {
       dragOffsetX.set(0);
     }
     if (info.offset.x < -38 || info.velocity.x < -240) {
@@ -219,15 +242,15 @@ export default function RunwayCarousel({
     }
   }
 
-  const disable3DTilt = prefersReducedMotion || isMobile;
-
   return (
     <div
       ref={stageRef}
       tabIndex={0}
       onPointerMove={handlePointerMove}
       onPointerDown={(event) => {
-        if (!isMobile && event.pointerType !== "touch") setIsDragging(true);
+        if (!isMobile && !isTouchDevice && event.pointerType !== "touch") {
+          setIsDragging(true);
+        }
       }}
       onPointerUp={() => setIsDragging(false)}
       onPointerLeave={handlePointerLeave}
@@ -235,7 +258,7 @@ export default function RunwayCarousel({
       onKeyDown={handleKeyDown}
       aria-roledescription="carousel"
       aria-label="Shark Edge 3D Runway Ring"
-      className="studio-floor-grid relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-[#F2F0EB] pt-16 select-none focus-visible:outline-none md:cursor-none"
+      className="studio-floor-grid relative flex h-full w-full touch-pan-y flex-col items-center justify-center overflow-hidden bg-[#F2F0EB] pt-16 select-none focus-visible:outline-none md:cursor-none"
     >
       {/* Subtle Studio Cyclorama Edge Vignette */}
       <div
@@ -274,7 +297,7 @@ export default function RunwayCarousel({
 
       {/* Limited Edition Drop Badge */}
       <div className="relative z-20 mt-4 flex items-center justify-center px-4">
-        <span className="inline-flex items-center gap-2 rounded-full border border-[#FF3B30]/30 bg-white/90 px-4 py-1.5 font-mono text-[11px] font-bold tracking-[0.26em] text-[#FF3B30] uppercase shadow-sm backdrop-blur-md">
+        <span className="inline-flex items-center gap-2 rounded-full border border-[#FF3B30]/30 bg-white/95 px-4 py-1.5 font-mono text-[11px] font-bold tracking-[0.26em] text-[#FF3B30] uppercase shadow-sm md:bg-white/90 md:backdrop-blur-md">
           <span
             className="h-2 w-2 rounded-full bg-[#FF3B30] motion-safe:animate-pulse"
             aria-hidden="true"
@@ -303,7 +326,7 @@ export default function RunwayCarousel({
           transform: "translateZ(0)",
           willChange: "transform",
         }}
-        className="relative z-10 flex w-full flex-1 items-center justify-center"
+        className="relative z-10 flex w-full flex-1 touch-pan-y items-center justify-center"
       >
         {/* Mouse Parallax Tilt Container (Disabled on Mobile) */}
         <motion.div
@@ -459,13 +482,11 @@ export default function RunwayCarousel({
                     </div>
                   </motion.button>
 
-                  {/* Lightweight box-shadow disc on mobile; studio umbra/penumbra on desktop */}
+                  {/* Lightweight flat disc on mobile; studio umbra/penumbra on desktop */}
                   <div
                     aria-hidden="true"
-                    className={`pointer-events-none mt-2 h-2.5 w-1/2 rounded-full bg-black/15 transition-opacity duration-200 md:hidden ${
-                      isActive
-                        ? "opacity-90 shadow-[0_6px_16px_rgba(17,17,17,0.18)]"
-                        : "opacity-30"
+                    className={`pointer-events-none mt-2 h-2 w-1/2 rounded-full bg-black/15 transition-opacity duration-200 md:hidden ${
+                      isActive ? "opacity-75" : "opacity-25"
                     }`}
                   />
 

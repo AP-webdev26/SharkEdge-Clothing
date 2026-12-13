@@ -18,7 +18,9 @@ export default function ScrollWrapper() {
   const [introFinished, setIntroFinished] = useState(false);
   const [carouselRevealed, setCarouselRevealed] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [mobileEntered, setMobileEntered] = useState(false);
   const scrollTrackRef = useRef<HTMLDivElement>(null);
+  const touchStartYRef = useRef<number | null>(null);
 
   useEffect(() => {
     const mobileQuery = window.matchMedia("(max-width: 768px)");
@@ -37,7 +39,7 @@ export default function ScrollWrapper() {
     };
   }, []);
 
-  // Always start at scroll 0 and lock scroll during the intro preloader
+  // Lock page scroll only during the intro preloader countdown
   useEffect(() => {
     if (prefersReducedMotion) return;
 
@@ -67,39 +69,31 @@ export default function ScrollWrapper() {
     mass: 0.3,
   });
 
-  const activeProgress = isMobile ? scrollYProgress : smoothProgress;
-
   useMotionValueEvent(scrollYProgress, "change", (latest) => {
     const next = latest >= 0.25;
     setCarouselRevealed((prev) => (prev === next ? prev : next));
   });
 
-  // Mobile uses only y and opacity (no scale); desktop keeps subtle scale parallax
-  const introY = useTransform(
-    activeProgress,
-    [0, 1],
-    isMobile ? ["0%", "-100%"] : ["0%", "-38%"],
-  );
-  const introOpacity = useTransform(activeProgress, [0, 0.55], [1, 0]);
-  const introScale = useTransform(
-    activeProgress,
-    [0, 0.7],
-    isMobile ? [1, 1] : [1, 0.94],
-  );
+  // Desktop-only scroll transforms (disabled on mobile for 60fps CSS transitions)
+  const introY = useTransform(smoothProgress, [0, 1], ["0%", "-38%"]);
+  const introOpacity = useTransform(smoothProgress, [0, 0.55], [1, 0]);
+  const introScale = useTransform(smoothProgress, [0, 0.7], [1, 0.94]);
 
-  const carouselY = useTransform(activeProgress, [0, 1], ["100%", "0%"]);
-  const carouselOpacity = useTransform(activeProgress, [0.05, 0.45], [0, 1]);
-  const carouselScale = useTransform(
-    activeProgress,
-    [0.1, 1],
-    isMobile ? [1, 1] : [0.96, 1],
-  );
+  const carouselY = useTransform(smoothProgress, [0, 1], ["100%", "0%"]);
+  const carouselOpacity = useTransform(smoothProgress, [0.05, 0.45], [0, 1]);
+  const carouselScale = useTransform(smoothProgress, [0.1, 1], [0.96, 1]);
 
   const handleIntroComplete = useCallback(() => {
     setIntroFinished(true);
   }, []);
 
   const handleScrollDown = useCallback(() => {
+    if (isMobile) {
+      setMobileEntered(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
     const trackEl = scrollTrackRef.current;
     const targetTop = trackEl
       ? Math.max(
@@ -111,7 +105,7 @@ export default function ScrollWrapper() {
           document.documentElement.scrollHeight - window.innerHeight,
         );
     window.scrollTo({ top: targetTop, behavior: "smooth" });
-  }, []);
+  }, [isMobile]);
 
   if (prefersReducedMotion) {
     return (
@@ -119,6 +113,50 @@ export default function ScrollWrapper() {
         <OutfitExperience />
         <RecentlyViewedSection />
       </>
+    );
+  }
+
+  // Simplified 60fps CSS opacity & y transition flow on mobile
+  if (isMobile) {
+    return (
+      <div className="relative w-full bg-[#F2F0EB]">
+        {!mobileEntered ? (
+          <div
+            onTouchStart={(event) => {
+              touchStartYRef.current = event.touches[0]?.clientY ?? null;
+            }}
+            onTouchEnd={(event) => {
+              const startY = touchStartYRef.current;
+              const endY = event.changedTouches[0]?.clientY;
+              if (
+                introFinished &&
+                startY !== null &&
+                endY !== undefined &&
+                startY - endY > 40
+              ) {
+                setMobileEntered(true);
+              }
+              touchStartYRef.current = null;
+            }}
+            className={`transition-[opacity,transform] duration-500 ease-out ${
+              mobileEntered
+                ? "pointer-events-none -translate-y-6 opacity-0"
+                : "translate-y-0 opacity-100"
+            }`}
+          >
+            <IntroScreen
+              introComplete={introFinished}
+              onIntroComplete={handleIntroComplete}
+              onEnterClick={handleScrollDown}
+            />
+          </div>
+        ) : (
+          <div className="animate-mobile-reveal">
+            <OutfitExperience />
+            <RecentlyViewedSection />
+          </div>
+        )}
+      </div>
     );
   }
 

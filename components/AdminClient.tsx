@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import ProductFormModal from "@/components/ProductFormModal";
 import type { Product } from "@/lib/products";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import { useCouponStore } from "@/lib/useCouponStore";
 import {
   useOrderStore,
@@ -209,6 +210,8 @@ export default function AdminClient() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const orderDialogRef = useRef<HTMLDialogElement>(null);
+
+  useBodyScrollLock(Boolean(productToDelete));
 
   function showToast(msg: string) {
     setToastMessage(msg);
@@ -1023,7 +1026,7 @@ export default function AdminClient() {
                 setProductToDelete(null);
               }
             }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 md:bg-black/55 md:backdrop-blur-sm"
           >
             <motion.div
               initial={
@@ -1037,7 +1040,7 @@ export default function AdminClient() {
                   ? { opacity: 0 }
                   : { opacity: 0, scale: 0.95, y: 12 }
               }
-              className="w-full max-w-md rounded-3xl border border-black/15 bg-white p-6 text-[#111111] shadow-2xl sm:p-7"
+              className="w-full max-w-md touch-none rounded-3xl border border-black/15 bg-white p-6 text-[#111111] shadow-2xl sm:p-7"
             >
               <p className="font-mono text-[11px] font-bold tracking-[0.26em] text-[#FF3B30] uppercase">
                 Confirm Deletion
@@ -1081,7 +1084,7 @@ export default function AdminClient() {
         ref={orderDialogRef}
         aria-labelledby="order-modal-title"
         onClose={() => setSelectedOrder(null)}
-        className="m-auto w-[min(92vw,460px)] overflow-hidden rounded-3xl border border-black/10 bg-white p-0 text-[#111111] shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+        className="m-auto w-[min(92vw,460px)] touch-none overflow-hidden rounded-3xl border border-black/10 bg-white p-0 text-[#111111] shadow-2xl backdrop:bg-black/65 md:backdrop:bg-black/50 md:backdrop:backdrop-blur-sm"
       >
         {selectedOrder ? (
           <div className="p-6 sm:p-7">

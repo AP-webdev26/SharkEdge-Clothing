@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, ShoppingBag, X } from "lucide-react";
 import type { Product, ProductSize } from "@/lib/products";
 import { useCartStore } from "@/lib/store";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 
 interface QuickViewModalProps {
   product: Product | null;
@@ -23,6 +24,8 @@ function QuickViewInner({
   const prefersReducedMotion = Boolean(useReducedMotion());
   const addItem = useCartStore((state) => state.addItem);
   const openCart = useCartStore((state) => state.openCart);
+
+  useBodyScrollLock(true);
 
   const isSoldOut = product.stock <= 0;
   const firstAvailable =
@@ -65,7 +68,7 @@ function QuickViewInner({
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-md sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/65 p-4 md:bg-black/50 md:backdrop-blur-md sm:p-6"
     >
       <motion.div
         initial={
@@ -80,7 +83,7 @@ function QuickViewInner({
             : { opacity: 0, scale: 0.94, y: 12 }
         }
         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-        className="relative my-auto grid max-h-[90dvh] w-full max-w-3xl grid-cols-1 overflow-y-auto rounded-3xl border border-white/60 bg-white/88 text-[#111111] shadow-[0_24px_80px_rgba(0,0,0,0.28)] backdrop-blur-2xl overscroll-contain md:grid-cols-2"
+        className="relative my-auto grid max-h-[90dvh] w-full max-w-3xl touch-none grid-cols-1 overflow-y-auto overscroll-contain rounded-3xl border border-black/10 bg-white text-[#111111] shadow-2xl md:grid-cols-2 md:border-white/60 md:bg-white/88 md:shadow-[0_24px_80px_rgba(0,0,0,0.28)] md:backdrop-blur-2xl"
       >
         <button
           type="button"
@@ -119,7 +122,7 @@ function QuickViewInner({
               fill
               unoptimized={product.image.startsWith("data:")}
               sizes="(max-width: 767px) 80vw, 320px"
-              className={`object-contain drop-shadow-[0_24px_30px_rgba(17,17,17,0.18)] ${
+              className={`object-contain md:drop-shadow-[0_24px_30px_rgba(17,17,17,0.18)] ${
                 isSoldOut ? "opacity-55 grayscale-[40%]" : ""
               }`}
             />

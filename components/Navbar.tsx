@@ -276,7 +276,7 @@ export default function Navbar({
   return (
     <>
       <header
-        className={`${className} border-b border-black/10 bg-[#F2F0EB]/85 backdrop-blur-md`}
+        className={`${className} border-b border-black/10 bg-[#F2F0EB]/95 md:bg-[#F2F0EB]/85 md:backdrop-blur-md`}
       >
         <div className="flex h-16 w-full items-center justify-between gap-2 px-4 sm:gap-4 sm:px-8">
           <motion.div

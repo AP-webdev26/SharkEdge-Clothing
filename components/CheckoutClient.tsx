@@ -937,7 +937,7 @@ export default function CheckoutClient() {
             handleCancelGateway();
           }
         }}
-        className="m-auto w-[min(92vw,420px)] overflow-hidden rounded-3xl border border-white/15 bg-white p-0 text-[#111111] shadow-2xl backdrop:bg-slate-950/75 backdrop:backdrop-blur-sm"
+        className="m-auto w-[min(92vw,420px)] touch-none overflow-hidden rounded-3xl border border-white/15 bg-white p-0 text-[#111111] shadow-2xl backdrop:bg-slate-950/85 md:backdrop:bg-slate-950/75 md:backdrop:backdrop-blur-sm"
       >
         {/* Razorpay-inspired Top Merchant Header */}
         <div className="bg-[#0F172A] px-6 py-5 text-white">

@@ -124,7 +124,7 @@ export default function WishlistClient() {
                       fill
                       unoptimized={product.image.startsWith("data:")}
                       sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 25vw"
-                      className={`object-contain transition-transform duration-300 group-hover:scale-105 ${
+                      className={`object-contain transition-transform duration-300 [@media(hover:hover)]:group-hover:scale-105 ${
                         isSoldOut ? "opacity-55 grayscale-[40%]" : ""
                       }`}
                     />
@@ -162,10 +162,10 @@ export default function WishlistClient() {
                       type="button"
                       disabled={isSoldOut}
                       onClick={() => handleMoveToCart(product)}
-                      className={`inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 font-mono text-xs font-bold tracking-[0.18em] text-white uppercase transition-colors ${
+                      className={`inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 font-mono text-xs font-bold tracking-[0.18em] text-white uppercase transition-all ${
                         isSoldOut
                           ? "cursor-not-allowed bg-[#111111]/40"
-                          : "cursor-pointer bg-[#111111] hover:bg-[#FF5A1F]"
+                          : "cursor-pointer bg-[#111111] active:scale-95 active:bg-[#FF5A1F] [@media(hover:hover)]:hover:bg-[#FF5A1F]"
                       }`}
                     >
                       <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />

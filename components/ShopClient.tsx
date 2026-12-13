@@ -413,7 +413,7 @@ export default function ShopClient() {
                 return (
                   <article
                     key={product.id}
-                    className="product-card group flex flex-col overflow-hidden rounded-2xl border border-black/10 bg-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg"
+                    className="product-card group flex flex-col overflow-hidden rounded-2xl border border-black/10 bg-white shadow-sm transition-all duration-300 active:scale-[0.99] [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:shadow-lg"
                   >
                     {/* Image Stage */}
                     <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#ECEBE7] p-6">
@@ -447,7 +447,7 @@ export default function ShopClient() {
                               : `Add ${product.name} to wishlist`
                           }
                           onClick={() => toggleWishlist(product.id)}
-                          className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/95 text-[#111111] shadow-sm transition-colors hover:border-[#FF3B30] hover:text-[#FF3B30] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF3B30]"
+                          className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/95 text-[#111111] shadow-sm transition-transform active:scale-95 [@media(hover:hover)]:hover:border-[#FF3B30] [@media(hover:hover)]:hover:text-[#FF3B30] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF3B30]"
                         >
                           <Heart
                             className={`h-4 w-4 transition-colors ${
@@ -463,13 +463,13 @@ export default function ShopClient() {
                           type="button"
                           aria-label={`Quick view ${product.name}`}
                           onClick={() => setQuickViewProduct(product)}
-                          className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/95 text-[#111111] shadow-sm transition-all duration-200 hover:border-[#FF5A1F] hover:text-[#FF5A1F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F] md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
+                          className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/95 text-[#111111] shadow-sm transition-all duration-200 active:scale-95 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:hover:border-[#FF5A1F] [@media(hover:hover)]:hover:text-[#FF5A1F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A1F]"
                         >
                           <Eye className="h-4 w-4" aria-hidden="true" />
                         </button>
                       </div>
 
-                      {/* Product PNG with hover zoom */}
+                      {/* Product PNG with hover zoom on pointer devices only */}
                       <div className="relative h-full w-full">
                         <Image
                           src={product.image}
@@ -477,22 +477,22 @@ export default function ShopClient() {
                           fill
                           unoptimized={product.image.startsWith("data:")}
                           sizes="(max-width: 639px) 90vw, (max-width: 1279px) 45vw, 30vw"
-                          className={`object-contain transition-transform duration-300 ease-out group-hover:scale-105 ${
+                          className={`object-contain transition-transform duration-300 ease-out [@media(hover:hover)]:group-hover:scale-105 ${
                             isSoldOut ? "opacity-55 grayscale-[40%]" : ""
                           }`}
                         />
                       </div>
 
-                      {/* Slide-up Quick Add Button */}
-                      <div className="pointer-events-none absolute inset-x-3.5 bottom-3.5 z-20 translate-y-4 opacity-0 transition-all duration-250 ease-out group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100">
+                      {/* Quick Add Button (tap-ready on mobile, slide-up on pointer hover) */}
+                      <div className="absolute inset-x-3.5 bottom-3.5 z-20 transition-all duration-250 ease-out [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:translate-y-4 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:pointer-events-auto [@media(hover:hover)]:group-focus-within:translate-y-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:opacity-100">
                         <button
                           type="button"
                           disabled={isSoldOut}
                           onClick={() => handleQuickAdd(product)}
-                          className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-mono text-xs font-bold tracking-[0.2em] text-white uppercase shadow-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
+                          className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-mono text-xs font-bold tracking-[0.2em] text-white uppercase shadow-md transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
                             isSoldOut
                               ? "cursor-not-allowed bg-[#111111]/75"
-                              : "cursor-pointer bg-[#111111] hover:bg-[#FF3B30]"
+                              : "cursor-pointer bg-[#111111] active:scale-95 active:bg-[#FF3B30] [@media(hover:hover)]:hover:bg-[#FF3B30]"
                           }`}
                         >
                           <ShoppingBag
@@ -523,7 +523,7 @@ export default function ShopClient() {
                         <h2 className="mt-1 font-display text-2xl leading-tight font-bold tracking-tight text-[#111111] uppercase italic">
                           <Link
                             href={`/product/${product.id}`}
-                            className="card-link transition-colors group-hover:text-[#FF3B30]"
+                            className="card-link transition-colors [@media(hover:hover)]:group-hover:text-[#FF3B30]"
                           >
                             {product.name}
                           </Link>

@@ -194,6 +194,7 @@ export default function ProductDetailClient({
       isSoldOut ||
       prefersReducedMotion ||
       event.pointerType === "touch" ||
+      !window.matchMedia("(hover: hover)").matches ||
       !magneticRef.current
     ) {
       return;
@@ -274,7 +275,7 @@ export default function ProductDetailClient({
               unoptimized={displayedImage.startsWith("data:")}
               priority
               sizes="(max-width: 1023px) 90vw, 45vw"
-              className={`object-contain drop-shadow-[0_28px_36px_rgba(17,17,17,0.18)] ${
+              className={`object-contain md:drop-shadow-[0_28px_36px_rgba(17,17,17,0.18)] ${
                 isSoldOut ? "opacity-55 grayscale-[40%]" : ""
               }`}
             />
@@ -568,7 +569,7 @@ export default function ProductDetailClient({
                 </span>
               </div>
 
-              <div className="mt-4 flex gap-4 overflow-x-auto pb-2">
+              <div className="mt-4 flex gap-4 overflow-x-auto overscroll-x-contain pb-2">
                 {REVIEW_GALLERY.map((item) => (
                   <figure
                     key={item.id}

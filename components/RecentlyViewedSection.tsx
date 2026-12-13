@@ -51,12 +51,12 @@ export default function RecentlyViewedSection({
           </Link>
         </div>
 
-        <div className="mt-6 flex gap-5 overflow-x-auto pb-3">
+        <div className="mt-6 flex gap-5 overflow-x-auto overscroll-x-contain pb-3">
           {recentProducts.map((product) => (
             <Link
               key={product.id}
               href={`/product/${product.id}`}
-              className="group flex w-56 shrink-0 flex-col overflow-hidden rounded-2xl border border-black/10 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+              className="group flex w-56 shrink-0 flex-col overflow-hidden rounded-2xl border border-black/10 bg-white shadow-sm transition-all duration-200 active:scale-[0.98] [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:shadow-md"
             >
               <div className="relative aspect-square w-full overflow-hidden bg-[#ECEBE7] p-5">
                 {product.stock === 0 ? (
@@ -76,7 +76,7 @@ export default function RecentlyViewedSection({
                     fill
                     unoptimized={product.image.startsWith("data:")}
                     sizes="224px"
-                    className={`object-contain transition-transform duration-300 group-hover:scale-105 ${
+                    className={`object-contain transition-transform duration-300 [@media(hover:hover)]:group-hover:scale-105 ${
                       product.stock === 0 ? "opacity-55 grayscale-[40%]" : ""
                     }`}
                   />

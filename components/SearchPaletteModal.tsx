@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Search, X } from "lucide-react";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import { useProductStore } from "@/lib/useProductStore";
 
 interface SearchPaletteModalProps {
@@ -18,6 +19,8 @@ function SearchPaletteInner({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const products = useProductStore((state) => state.products);
   const [query, setQuery] = useState("");
+
+  useBodyScrollLock(true);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -56,7 +59,7 @@ function SearchPaletteInner({ onClose }: { onClose: () => void }) {
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 px-4 pt-16 pb-8 backdrop-blur-sm sm:pt-24"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/65 px-4 pt-16 pb-8 md:bg-black/55 md:backdrop-blur-sm sm:pt-24"
     >
       <motion.div
         initial={
@@ -71,7 +74,7 @@ function SearchPaletteInner({ onClose }: { onClose: () => void }) {
             : { opacity: 0, y: -12, scale: 0.97 }
         }
         transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-        className="flex max-h-[78dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-black/15 bg-white text-[#111111] shadow-2xl overscroll-contain"
+        className="flex max-h-[78dvh] w-full max-w-2xl touch-none flex-col overflow-hidden overscroll-contain rounded-3xl border border-black/15 bg-white text-[#111111] shadow-2xl"
       >
         {/* Search Input Header */}
         <form
@@ -108,7 +111,7 @@ function SearchPaletteInner({ onClose }: { onClose: () => void }) {
         </form>
 
         {/* Search Results */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+        <div className="flex-1 touch-pan-y overflow-y-auto overscroll-contain p-4 sm:p-5">
           <div className="mb-3 flex items-center justify-between px-1">
             <p className="font-mono text-[10px] font-bold tracking-[0.24em] text-[#6B6B6B] uppercase">
               {query.trim()

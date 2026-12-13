@@ -68,6 +68,7 @@ export default function RightPanel({
       isSoldOut ||
       prefersReducedMotion ||
       event.pointerType === "touch" ||
+      !window.matchMedia("(hover: hover)").matches ||
       !magneticRef.current
     ) {
       return;

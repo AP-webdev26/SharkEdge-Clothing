@@ -14,6 +14,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { useCartStore } from "@/lib/store";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import { useCouponStore } from "@/lib/useCouponStore";
 
 export default function CartDrawer() {
@@ -26,6 +27,8 @@ export default function CartDrawer() {
   const removeItem = useCartStore((state) => state.removeItem);
   const appliedCouponCode = useCartStore((state) => state.appliedCouponCode);
   const applyCouponCode = useCartStore((state) => state.applyCouponCode);
+
+  useBodyScrollLock(isCartOpen);
 
   const coupons = useCouponStore((state) => state.coupons);
 
@@ -71,7 +74,7 @@ export default function CartDrawer() {
       open={isCartOpen}
       onOpenChange={(nextOpen) => setCartOpen(nextOpen)}
     >
-      <DrawerContent className="bg-white text-[#111111]">
+      <DrawerContent className="touch-none bg-white text-[#111111]">
         <DrawerHeader className="flex flex-row items-start justify-between border-b border-black/10">
           <div>
             <p className="text-[10px] font-bold tracking-[0.28em] text-[#FF3B30] uppercase">
@@ -96,7 +99,7 @@ export default function CartDrawer() {
           </DrawerClose>
         </DrawerHeader>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="flex-1 touch-pan-y overflow-y-auto overscroll-contain px-6 py-5">
           {items.length === 0 ? (
             <div className="flex h-full min-h-[260px] flex-col items-center justify-center text-center">
               <p className="font-display text-2xl font-bold tracking-tight text-[#111111] uppercase italic">

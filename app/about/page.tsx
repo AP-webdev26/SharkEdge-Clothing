@@ -83,7 +83,7 @@ export default function AboutPage() {
                   alt="Shark Edge Chelsea Crest Track Jacket"
                   fill
                   sizes="(max-width: 767px) 90vw, 45vw"
-                  className="object-contain drop-shadow-[0_28px_36px_rgba(17,17,17,0.18)]"
+                  className="object-contain md:drop-shadow-[0_28px_36px_rgba(17,17,17,0.18)]"
                 />
               </div>
               <p className="mt-4 font-display text-2xl font-bold uppercase italic">

@@ -14,6 +14,7 @@ import {
   type Product,
   type ProductCategory,
 } from "@/lib/products";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import type { NewProductInput } from "@/lib/useProductStore";
 
 interface ProductFormModalProps {
@@ -23,15 +24,46 @@ interface ProductFormModalProps {
   onSave: (data: NewProductInput, editingId?: number) => void;
 }
 
-function readFileAsDataUrl(file: File): Promise<string> {
+function compressImageToDataUrl(
+  file: File,
+  maxDimension = 800,
+  quality = 0.7,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === "string") {
-        resolve(reader.result);
-      } else {
+      if (typeof reader.result !== "string") {
         reject(new Error("Failed to read file as Data URL"));
+        return;
       }
+      const img = new window.Image();
+      img.onload = () => {
+        const scale = Math.min(
+          1,
+          maxDimension / Math.max(img.width, img.height),
+        );
+        const targetWidth = Math.max(1, Math.round(img.width * scale));
+        const targetHeight = Math.max(1, Math.round(img.height * scale));
+
+        const canvas = document.createElement("canvas");
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Canvas context unavailable"));
+          return;
+        }
+
+        ctx.fillStyle = "#ECEBE7";
+        ctx.fillRect(0, 0, targetWidth, targetHeight);
+        ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = () =>
+        reject(new Error("Failed to decode image for compression"));
+      img.src = reader.result;
     };
     reader.onerror = () => reject(reader.error ?? new Error("File read error"));
     reader.readAsDataURL(file);
@@ -44,6 +76,7 @@ function ProductFormInner({
   onSave,
 }: Omit<ProductFormModalProps, "open">) {
   const prefersReducedMotion = Boolean(useReducedMotion());
+  useBodyScrollLock(true);
 
   const [name, setName] = useState(editingProduct?.name ?? "");
   const [brand, setBrand] = useState(editingProduct?.brand ?? "");
@@ -90,7 +123,7 @@ function ProductFormInner({
     setIsReadingFiles(true);
     setError("");
     try {
-      const dataUrl = await readFileAsDataUrl(file);
+      const dataUrl = await compressImageToDataUrl(file, 800, 0.7);
       setMainImage(dataUrl);
     } catch {
       setError("Could not process the selected main image.");
@@ -108,7 +141,9 @@ function ProductFormInner({
     setIsReadingFiles(true);
     setError("");
     try {
-      const dataUrls = await Promise.all(files.map(readFileAsDataUrl));
+      const dataUrls = await Promise.all(
+        files.map((item) => compressImageToDataUrl(item, 800, 0.7)),
+      );
       setGalleryImages((prev) => [...prev, ...dataUrls]);
     } catch {
       setError("Could not process one or more gallery images.");
@@ -207,7 +242,7 @@ function ProductFormInner({
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/55 p-4 backdrop-blur-sm sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/65 p-4 md:bg-black/55 md:backdrop-blur-sm sm:p-6"
     >
       <motion.div
         initial={
@@ -222,7 +257,7 @@ function ProductFormInner({
             : { opacity: 0, y: 16, scale: 0.97 }
         }
         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-        className="relative my-auto flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-black/15 bg-white text-[#111111] shadow-2xl overscroll-contain"
+        className="relative my-auto flex max-h-[90dvh] w-full max-w-3xl touch-none flex-col overflow-hidden overscroll-contain rounded-3xl border border-black/15 bg-white text-[#111111] shadow-2xl"
       >
         {/* Modal Header */}
         <div className="flex items-start justify-between gap-4 border-b border-black/10 px-6 py-5 sm:px-8">
@@ -251,7 +286,7 @@ function ProductFormInner({
         {/* Modal Body Form */}
         <form
           onSubmit={handleSubmit}
-          className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-6 sm:px-8"
+          className="flex flex-1 touch-pan-y flex-col gap-6 overflow-y-auto overscroll-contain px-6 py-6 sm:px-8"
         >
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             {/* Product Name */}
@@ -470,7 +505,7 @@ function ProductFormInner({
                   {mainImage ? "Replace Main PNG" : "Upload Main PNG"}
                 </span>
                 <span className="text-[11px] text-[#6B6B6B]">
-                  Transparent PNG converted to Base64 Data URL
+                  Compressed to 800px JPEG (0.7) for localStorage
                 </span>
                 <input
                   id="prod-main-image"

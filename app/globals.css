@@ -23,15 +23,21 @@
 html {
   background-color: #F2F0EB;
   color: #111111;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
   min-height: 100dvh;
-  overflow-x: hidden;
+  overflow-x: clip;
   background-color: #F2F0EB;
   color: #111111;
   font-family: var(--font-sans);
+}
+
+@media (min-width: 768px) {
+  body {
+    min-height: 100vh;
+  }
 }
 
 .studio-floor-grid {

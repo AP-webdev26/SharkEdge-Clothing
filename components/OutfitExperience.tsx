@@ -110,7 +110,7 @@ export default function OutfitExperience() {
         setStageCursor({ active: false, mode: "default" });
         setIsAddHovered(false);
       }}
-      className="relative flex h-[100dvh] w-full flex-col overflow-x-hidden overflow-y-auto bg-[#F2F0EB] text-[#111111] md:flex-row md:overflow-hidden"
+      className="relative flex min-h-[100dvh] w-full flex-col overflow-x-clip bg-[#F2F0EB] text-[#111111] md:min-h-screen md:flex-row md:items-stretch md:overflow-visible"
     >
       <CustomCursor visible={cursorVisible} mode={cursorMode} />
 
@@ -119,7 +119,7 @@ export default function OutfitExperience() {
         cartButtonRef={cartButtonRef}
       />
 
-      <main className="relative h-[54dvh] min-h-[320px] w-full min-w-0 shrink-0 overflow-hidden md:h-full md:flex-1">
+      <main className="relative flex min-h-[54dvh] w-full min-w-0 shrink-0 flex-col overflow-hidden md:min-h-screen md:flex-1">
         {activeProduct ? (
           <RunwayCarousel
             virtualIndex={virtualIndex}

@@ -34,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${inter.variable} ${oswald.variable} antialiased`}
     >
-      <body className="bg-[#F2F0EB] text-[#111111] font-sans antialiased">
+      <body className="min-h-[100dvh] bg-[#F2F0EB] text-[#111111] font-sans antialiased md:min-h-screen">
         <ProductStoreHydrator />
         <AnnouncementBar />
         {children}

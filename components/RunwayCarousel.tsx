@@ -258,7 +258,7 @@ export default function RunwayCarousel({
       onKeyDown={handleKeyDown}
       aria-roledescription="carousel"
       aria-label="Shark Edge 3D Runway Ring"
-      className="studio-floor-grid relative flex h-full w-full touch-pan-y flex-col items-center justify-center overflow-hidden bg-[#F2F0EB] pt-16 select-none focus-visible:outline-none md:cursor-none"
+      className="studio-floor-grid relative flex min-h-[54dvh] w-full flex-1 touch-pan-y flex-col items-center justify-center overflow-hidden bg-[#F2F0EB] pt-16 select-none focus-visible:outline-none md:min-h-screen md:cursor-none"
     >
       {/* Subtle Studio Cyclorama Edge Vignette */}
       <div
@@ -326,7 +326,7 @@ export default function RunwayCarousel({
           transform: "translateZ(0)",
           willChange: "transform",
         }}
-        className="relative z-10 flex w-full flex-1 touch-pan-y items-center justify-center"
+        className="relative z-10 flex min-h-[280px] w-full flex-1 touch-pan-y items-center justify-center md:min-h-[420px]"
       >
         {/* Mouse Parallax Tilt Container (Disabled on Mobile) */}
         <motion.div

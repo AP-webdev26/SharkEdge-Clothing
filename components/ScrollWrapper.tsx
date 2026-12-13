@@ -9,6 +9,7 @@ import {
   useSpring,
   useTransform,
 } from "framer-motion";
+import Footer from "@/components/Footer";
 import IntroScreen from "@/components/IntroScreen";
 import OutfitExperience from "@/components/OutfitExperience";
 import RecentlyViewedSection from "@/components/RecentlyViewedSection";
@@ -74,14 +75,14 @@ export default function ScrollWrapper() {
     setCarouselRevealed((prev) => (prev === next ? prev : next));
   });
 
-  // Desktop-only scroll transforms (disabled on mobile for 60fps CSS transitions)
-  const introY = useTransform(smoothProgress, [0, 1], ["0%", "-38%"]);
-  const introOpacity = useTransform(smoothProgress, [0, 0.55], [1, 0]);
-  const introScale = useTransform(smoothProgress, [0, 0.7], [1, 0.94]);
+  // Desktop-only scroll transforms (synchronized so no blank gap appears mid-scroll)
+  const introY = useTransform(smoothProgress, [0, 0.9], ["0%", "-32%"]);
+  const introOpacity = useTransform(smoothProgress, [0.1, 0.85], [1, 0]);
+  const introScale = useTransform(smoothProgress, [0, 0.9], [1, 0.95]);
 
-  const carouselY = useTransform(smoothProgress, [0, 1], ["100%", "0%"]);
-  const carouselOpacity = useTransform(smoothProgress, [0.05, 0.45], [0, 1]);
-  const carouselScale = useTransform(smoothProgress, [0.1, 1], [0.96, 1]);
+  const carouselY = useTransform(smoothProgress, [0, 0.9], ["100%", "0%"]);
+  const carouselOpacity = useTransform(smoothProgress, [0, 0.35], [0, 1]);
+  const carouselScale = useTransform(smoothProgress, [0.05, 0.9], [0.97, 1]);
 
   const handleIntroComplete = useCallback(() => {
     setIntroFinished(true);
@@ -112,6 +113,7 @@ export default function ScrollWrapper() {
       <>
         <OutfitExperience />
         <RecentlyViewedSection />
+        <Footer />
       </>
     );
   }
@@ -154,6 +156,7 @@ export default function ScrollWrapper() {
           <div className="animate-mobile-reveal">
             <OutfitExperience />
             <RecentlyViewedSection />
+            <Footer />
           </div>
         )}
       </div>
@@ -161,12 +164,12 @@ export default function ScrollWrapper() {
   }
 
   return (
-    <>
+    <div className="w-full bg-[#F2F0EB]">
       <div
         ref={scrollTrackRef}
-        className="relative h-[200dvh] w-full bg-[#F2F0EB]"
+        className="relative h-[200vh] min-h-[200vh] w-full bg-[#F2F0EB]"
       >
-        <div className="sticky top-0 h-[100dvh] w-full overflow-hidden bg-[#F2F0EB]">
+        <div className="sticky top-0 h-screen min-h-screen w-full overflow-hidden bg-[#F2F0EB]">
           {/* Intro Layer */}
           <motion.div
             style={{
@@ -176,7 +179,7 @@ export default function ScrollWrapper() {
               transform: "translateZ(0)",
               willChange: "transform",
             }}
-            className={`absolute inset-0 ${
+            className={`absolute inset-0 h-screen min-h-screen ${
               carouselRevealed
                 ? "pointer-events-none z-10"
                 : "pointer-events-auto z-20"
@@ -198,7 +201,7 @@ export default function ScrollWrapper() {
               transform: "translateZ(0)",
               willChange: "transform",
             }}
-            className={`absolute inset-0 min-h-[100dvh] ${
+            className={`absolute inset-0 h-screen min-h-screen ${
               introFinished && carouselRevealed
                 ? "pointer-events-auto z-30"
                 : "pointer-events-none z-10"
@@ -210,6 +213,7 @@ export default function ScrollWrapper() {
       </div>
 
       <RecentlyViewedSection />
-    </>
+      <Footer />
+    </div>
   );
 }

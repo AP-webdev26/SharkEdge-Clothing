@@ -92,7 +92,7 @@ export default function RightPanel({
       animate={{ x: 0, opacity: 1 }}
       transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: 0.3 }}
       aria-label="Active look details"
-      className="relative z-20 flex min-h-[46dvh] w-full shrink-0 flex-col gap-5 border-t border-black/10 bg-white p-6 shadow-lg sm:p-7 md:h-full md:w-[380px] md:overflow-y-auto md:border-t-0 md:border-l md:p-8 md:pt-22"
+      className="relative z-20 flex min-h-[46dvh] w-full shrink-0 flex-col gap-5 border-t border-black/10 bg-white p-6 shadow-lg sm:p-7 md:min-h-screen md:max-h-screen md:w-[380px] md:overflow-y-auto md:border-t-0 md:border-l md:p-8 md:pt-22"
     >
       {/* Top Runway Meta */}
       <div className="flex items-center justify-between border-b border-black/10 pb-3">

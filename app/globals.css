@@ -109,64 +109,6 @@ body {
   }
 }
 
-/* Responsive site navigation (Modern Web Guidance) */
-.site-nav-list[popover] {
-  position: fixed;
-  inset: auto;
-  inset-block-start: 4.5rem;
-  inset-inline-end: 1.5rem;
-  inline-size: min(82dvw, 18rem);
-  max-inline-size: calc(100dvw - 2rem);
-  block-size: fit-content;
-  max-block-size: calc(100dvh - 6rem);
-  margin: 0;
-  overflow: auto;
-}
-
-@supports (inset-block-start: anchor(--nav-menu-btn bottom)) {
-  .site-nav-toggle {
-    anchor-name: --nav-menu-btn;
-  }
-
-  .site-nav-list[popover] {
-    inset-block-start: anchor(--nav-menu-btn bottom);
-    margin-block-start: 0.5rem;
-  }
-}
-
-@supports not selector(:popover-open) {
-  .site-nav-list[popover]:not(.\:popover-open) {
-    display: none;
-  }
-}
-
-@media (min-width: 768px) {
-  .site-nav-toggle {
-    display: none;
-  }
-
-  .site-nav-list {
-    position: static;
-    display: flex;
-    align-items: center;
-    gap: 1.75rem;
-    inline-size: auto;
-    max-inline-size: none;
-    block-size: auto;
-    max-block-size: none;
-    overflow: visible;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .site-nav-list::backdrop {
-    display: none;
-  }
-}
-
 @media (forced-colors: active) {
   .site-nav-link[aria-current="page"] {
     outline: 2px solid Highlight;

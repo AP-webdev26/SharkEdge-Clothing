@@ -2,6 +2,7 @@
 
 import {
   Suspense,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -9,10 +10,11 @@ import {
 } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { motion, useReducedMotion } from "framer-motion";
-import { Heart, Menu, Search, ShoppingBag, User } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Heart, Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import SearchPaletteModal from "@/components/SearchPaletteModal";
 import { useCartStore } from "@/lib/store";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 
 interface NavbarProps {
   onOpenCart?: () => void;
@@ -23,151 +25,192 @@ interface NavbarProps {
 const TARGET_BRAND = "SHARK EDGE";
 const SCRAMBLE_GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#/$%";
 
-interface NavLinksProps {
-  menuRef: RefObject<HTMLUListElement | null>;
-  onNavigate?: () => void;
+interface NavItem {
+  href: string;
+  label: string;
+  key: "home" | "shop" | "limited" | "about" | "admin";
 }
 
-function NavLinksInner({ menuRef, onNavigate }: NavLinksProps) {
+const NAV_ITEMS: NavItem[] = [
+  { href: "/", label: "Home", key: "home" },
+  { href: "/shop", label: "Shop", key: "shop" },
+  { href: "/shop?filter=limited", label: "Limited Drops", key: "limited" },
+  { href: "/about", label: "About", key: "about" },
+  { href: "/admin", label: "Admin", key: "admin" },
+];
+
+function RouteChangeCloser({
+  onRouteChange,
+}: {
+  onRouteChange: () => void;
+}) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const searchKey = searchParams.toString();
+
+  useEffect(() => {
+    onRouteChange();
+  }, [pathname, searchKey, onRouteChange]);
+
+  return null;
+}
+
+function DesktopNavLinksInner() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const filter = searchParams.get("filter");
 
-  const isHome = pathname === "/";
-  const isLimited = pathname === "/shop" && filter === "limited";
-  const isShop = pathname === "/shop" && !isLimited;
-  const isAbout = pathname === "/about";
-  const isAdmin = pathname === "/admin";
+  const activeKey: NavItem["key"] | null =
+    pathname === "/"
+      ? "home"
+      : pathname === "/shop" && filter === "limited"
+        ? "limited"
+        : pathname === "/shop"
+          ? "shop"
+          : pathname === "/about"
+            ? "about"
+            : pathname === "/admin"
+              ? "admin"
+              : null;
 
-  return (
-    <NavLinksMarkup
-      menuRef={menuRef}
-      isHome={isHome}
-      isShop={isShop}
-      isLimited={isLimited}
-      isAbout={isAbout}
-      isAdmin={isAdmin}
-      onNavigate={onNavigate}
-    />
-  );
+  return <DesktopNavLinksMarkup activeKey={activeKey} />;
 }
 
-function NavLinksFallback({ menuRef, onNavigate }: NavLinksProps) {
+function DesktopNavLinksFallback() {
   const pathname = usePathname();
-  const isHome = pathname === "/";
-  const isShop = pathname === "/shop";
-  const isAbout = pathname === "/about";
-  const isAdmin = pathname === "/admin";
+  const activeKey: NavItem["key"] | null =
+    pathname === "/"
+      ? "home"
+      : pathname === "/shop"
+        ? "shop"
+        : pathname === "/about"
+          ? "about"
+          : pathname === "/admin"
+            ? "admin"
+            : null;
 
-  return (
-    <NavLinksMarkup
-      menuRef={menuRef}
-      isHome={isHome}
-      isShop={isShop}
-      isLimited={false}
-      isAbout={isAbout}
-      isAdmin={isAdmin}
-      onNavigate={onNavigate}
-    />
-  );
+  return <DesktopNavLinksMarkup activeKey={activeKey} />;
 }
 
-function NavLinksMarkup({
-  menuRef,
-  isHome,
-  isShop,
-  isLimited,
-  isAbout,
-  isAdmin,
-  onNavigate,
+function DesktopNavLinksMarkup({
+  activeKey,
 }: {
-  menuRef: RefObject<HTMLUListElement | null>;
-  isHome: boolean;
-  isShop: boolean;
-  isLimited: boolean;
-  isAbout: boolean;
-  isAdmin: boolean;
-  onNavigate?: () => void;
+  activeKey: NavItem["key"] | null;
 }) {
   const baseLinkClass =
     "site-nav-link relative inline-flex min-h-10 items-center px-1.5 text-xs font-bold tracking-[0.2em] uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF5A1F]";
 
   return (
-    <ul
-      ref={menuRef}
-      id="primary-nav-menu"
-      className="site-nav-list hidden flex-col gap-1 rounded-2xl border border-black/10 bg-white p-3 shadow-xl md:flex md:flex-row md:gap-5 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none lg:gap-7"
-    >
-      <li>
-        <Link
-          href="/"
-          aria-current={isHome ? "page" : undefined}
-          onClick={onNavigate}
-          className={`${baseLinkClass} ${
-            isHome
-              ? "text-[#111111] after:absolute after:inset-x-1.5 after:bottom-1.5 after:h-0.5 after:bg-[#111111]"
-              : "text-[#6B6B6B] hover:text-[#111111]"
-          }`}
-        >
-          Home
-        </Link>
-      </li>
-      <li>
-        <Link
-          href="/shop"
-          aria-current={isShop ? "page" : undefined}
-          onClick={onNavigate}
-          className={`${baseLinkClass} ${
-            isShop
-              ? "text-[#111111] after:absolute after:inset-x-1.5 after:bottom-1.5 after:h-0.5 after:bg-[#111111]"
-              : "text-[#6B6B6B] hover:text-[#111111]"
-          }`}
-        >
-          Shop
-        </Link>
-      </li>
-      <li>
-        <Link
-          href="/shop?filter=limited"
-          aria-current={isLimited ? "page" : undefined}
-          onClick={onNavigate}
-          className={`${baseLinkClass} text-[#FF3B30] hover:text-[#d9261c] ${
-            isLimited
-              ? "after:absolute after:inset-x-1.5 after:bottom-1.5 after:h-0.5 after:bg-[#FF3B30]"
-              : ""
-          }`}
-        >
-          Limited Drops
-        </Link>
-      </li>
-      <li>
-        <Link
-          href="/about"
-          aria-current={isAbout ? "page" : undefined}
-          onClick={onNavigate}
-          className={`${baseLinkClass} ${
-            isAbout
-              ? "text-[#111111] after:absolute after:inset-x-1.5 after:bottom-1.5 after:h-0.5 after:bg-[#111111]"
-              : "text-[#6B6B6B] hover:text-[#111111]"
-          }`}
-        >
-          About
-        </Link>
-      </li>
-      <li>
-        <Link
-          href="/admin"
-          aria-current={isAdmin ? "page" : undefined}
-          onClick={onNavigate}
-          className={`${baseLinkClass} text-[11px] font-medium ${
-            isAdmin
-              ? "text-[#111111] after:absolute after:inset-x-1.5 after:bottom-1.5 after:h-0.5 after:bg-[#111111]"
-              : "text-[#6B6B6B]/75 hover:text-[#111111]"
-          }`}
-        >
-          Admin
-        </Link>
-      </li>
+    <ul className="hidden md:flex md:items-center md:gap-5 lg:gap-7">
+      {NAV_ITEMS.map((item) => {
+        const isActive = activeKey === item.key;
+        const isLimited = item.key === "limited";
+        const isAdmin = item.key === "admin";
+
+        return (
+          <li key={item.key}>
+            <Link
+              href={item.href}
+              aria-current={isActive ? "page" : undefined}
+              className={`${baseLinkClass} ${
+                isLimited
+                  ? `text-[#FF3B30] hover:text-[#d9261c] ${
+                      isActive
+                        ? "after:absolute after:inset-x-1.5 after:bottom-1.5 after:h-0.5 after:bg-[#FF3B30]"
+                        : ""
+                    }`
+                  : isAdmin
+                    ? `text-[11px] font-medium ${
+                        isActive
+                          ? "text-[#111111] after:absolute after:inset-x-1.5 after:bottom-1.5 after:h-0.5 after:bg-[#111111]"
+                          : "text-[#6B6B6B]/75 hover:text-[#111111]"
+                      }`
+                    : isActive
+                      ? "text-[#111111] after:absolute after:inset-x-1.5 after:bottom-1.5 after:h-0.5 after:bg-[#111111]"
+                      : "text-[#6B6B6B] hover:text-[#111111]"
+              }`}
+            >
+              {item.label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function MobileNavLinksInner({ onSelect }: { onSelect: () => void }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const filter = searchParams.get("filter");
+
+  const activeKey: NavItem["key"] | null =
+    pathname === "/"
+      ? "home"
+      : pathname === "/shop" && filter === "limited"
+        ? "limited"
+        : pathname === "/shop"
+          ? "shop"
+          : pathname === "/about"
+            ? "about"
+            : pathname === "/admin"
+              ? "admin"
+              : null;
+
+  return <MobileNavLinksMarkup activeKey={activeKey} onSelect={onSelect} />;
+}
+
+function MobileNavLinksMarkup({
+  activeKey,
+  onSelect,
+}: {
+  activeKey: NavItem["key"] | null;
+  onSelect: () => void;
+}) {
+  return (
+    <ul className="flex flex-col gap-1">
+      {NAV_ITEMS.map((item) => {
+        const isActive = activeKey === item.key;
+        const isLimited = item.key === "limited";
+        const isAdmin = item.key === "admin";
+
+        return (
+          <li key={item.key}>
+            <Link
+              href={item.href}
+              aria-current={isActive ? "page" : undefined}
+              onClick={onSelect}
+              className={`site-nav-link flex min-h-12 w-full items-center justify-between rounded-xl px-4 py-3 font-mono text-xs font-bold tracking-[0.22em] uppercase transition-colors active:bg-[#F2F0EB] ${
+                isLimited
+                  ? isActive
+                    ? "bg-[#FF3B30]/10 text-[#FF3B30]"
+                    : "text-[#FF3B30]"
+                  : isAdmin
+                    ? isActive
+                      ? "bg-[#F2F0EB] text-[#111111]"
+                      : "text-[#6B6B6B]"
+                    : isActive
+                      ? "bg-[#111111] text-white"
+                      : "text-[#111111]"
+              }`}
+            >
+              <span>{item.label}</span>
+              {isActive ? (
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 rounded-full ${
+                    isLimited
+                      ? "bg-[#FF3B30]"
+                      : isAdmin
+                        ? "bg-[#111111]"
+                        : "bg-[#FF5A1F]"
+                  }`}
+                />
+              ) : null}
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -178,6 +221,7 @@ export default function Navbar({
   className = "absolute inset-x-0 top-0 z-40",
 }: NavbarProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
+  const pathname = usePathname();
   const totalItems = useCartStore((state) => state.totalItems);
   const wishlistCount = useCartStore((state) => state.wishlist.length);
   const openCart = useCartStore((state) => state.openCart);
@@ -185,8 +229,44 @@ export default function Navbar({
   const [displayText, setDisplayText] = useState(TARGET_BRAND);
   const [isLogoHovered, setIsLogoHovered] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const scrambleTimerRef = useRef<number | null>(null);
-  const menuRef = useRef<HTMLUListElement | null>(null);
+
+  useBodyScrollLock(isMobileMenuOpen);
+
+  const closeMobileMenu = useCallback(() => {
+    setIsMobileMenuOpen(false);
+  }, []);
+
+  // Close mobile menu whenever pathname changes
+  useEffect(() => {
+    const rafId = window.requestAnimationFrame(() => {
+      setIsMobileMenuOpen(false);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [pathname]);
+
+  // Close mobile menu on Escape key or when switching to desktop viewport
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+
+    const desktopQuery = window.matchMedia("(min-width: 768px)");
+    const handleResize = (event: MediaQueryListEvent) => {
+      if (event.matches) setIsMobileMenuOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsMobileMenuOpen(false);
+      }
+    };
+
+    desktopQuery.addEventListener("change", handleResize);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      desktopQuery.removeEventListener("change", handleResize);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isMobileMenuOpen]);
 
   useEffect(() => {
     return () => {
@@ -201,43 +281,13 @@ export default function Navbar({
     const handleShortcut = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
+        setIsMobileMenuOpen(false);
         setIsSearchOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
-
-  // Synchronize native popover attribute only on narrow viewports (< 768px)
-  useEffect(() => {
-    const desktopQuery = window.matchMedia("(min-width: 768px)");
-
-    const syncPopoverMode = () => {
-      const menuEl = menuRef.current;
-      if (!menuEl) return;
-
-      if (desktopQuery.matches) {
-        menuEl.removeAttribute("popover");
-        menuEl.classList.remove("hidden");
-        menuEl.classList.add("flex");
-      } else {
-        menuEl.setAttribute("popover", "auto");
-        menuEl.classList.remove("hidden");
-        menuEl.classList.add("flex");
-      }
-    };
-
-    syncPopoverMode();
-    desktopQuery.addEventListener("change", syncPopoverMode);
-    return () => desktopQuery.removeEventListener("change", syncPopoverMode);
-  }, []);
-
-  function closeNarrowPopover() {
-    const menuEl = menuRef.current;
-    if (menuEl && menuEl.hasAttribute("popover") && menuEl.matches(":popover-open")) {
-      menuEl.hidePopover();
-    }
-  }
 
   function triggerScramble() {
     setIsLogoHovered(true);
@@ -271,12 +321,46 @@ export default function Navbar({
     }, 30);
   }
 
-  const handleCartClick = onOpenCart ?? openCart;
+  const handleCartClick = () => {
+    setIsMobileMenuOpen(false);
+    (onOpenCart ?? openCart)();
+  };
+
+  // Elevate header above the z-[45] mobile backdrop when mobile menu is open,
+  // while keeping z-50 modals (CartDrawer / SearchPaletteModal) on top.
+  const headerClass = isMobileMenuOpen
+    ? `${className.replace(/\bz-\d+\b/, "")} z-[49]`
+    : className;
 
   return (
     <>
+      <Suspense fallback={null}>
+        <RouteChangeCloser onRouteChange={closeMobileMenu} />
+      </Suspense>
+
+      {/* Mobile Backdrop (below z-[49] header & dropdown, above page content) */}
+      <AnimatePresence>
+        {isMobileMenuOpen ? (
+          <motion.div
+            key="mobile-nav-backdrop"
+            aria-hidden="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={closeMobileMenu}
+            onTouchStart={(event) => {
+              if (event.target === event.currentTarget) {
+                closeMobileMenu();
+              }
+            }}
+            className="fixed inset-0 z-[45] bg-black/50 md:hidden"
+          />
+        ) : null}
+      </AnimatePresence>
+
       <header
-        className={`${className} border-b border-black/10 bg-[#F2F0EB]/95 md:bg-[#F2F0EB]/85 md:backdrop-blur-md`}
+        className={`${headerClass} border-b border-black/10 bg-[#F2F0EB]/95 md:bg-[#F2F0EB]/85 md:backdrop-blur-md`}
       >
         <div className="flex h-16 w-full items-center justify-between gap-2 px-4 sm:gap-4 sm:px-8">
           <motion.div
@@ -287,6 +371,7 @@ export default function Navbar({
           >
             <Link
               href="/"
+              onClick={closeMobileMenu}
               onPointerEnter={triggerScramble}
               onPointerLeave={() => setIsLogoHovered(false)}
               onFocus={triggerScramble}
@@ -306,38 +391,93 @@ export default function Navbar({
           >
             <button
               type="button"
-              popoverTarget="primary-nav-menu"
-              popoverTargetAction="toggle"
-              aria-controls="primary-nav-menu"
-              aria-label="Open navigation menu"
-              className="site-nav-toggle inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-black/10 bg-white px-3 py-2 text-xs font-semibold tracking-widest text-[#111111] uppercase shadow-sm transition-colors hover:border-[#FF5A1F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+              onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="mobile-nav-menu"
+              aria-label={
+                isMobileMenuOpen
+                  ? "Close navigation menu"
+                  : "Open navigation menu"
+              }
+              className={`relative z-[49] inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold tracking-widest uppercase shadow-sm transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] md:hidden ${
+                isMobileMenuOpen
+                  ? "border-[#FF3B30] bg-[#111111] text-white"
+                  : "border-black/10 bg-white text-[#111111]"
+              }`}
             >
-              <Menu className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Menu</span>
+              {isMobileMenuOpen ? (
+                <X className="h-4 w-4 text-[#FF5A1F]" aria-hidden="true" />
+              ) : (
+                <Menu className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">
+                {isMobileMenuOpen ? "Close" : "Menu"}
+              </span>
             </button>
 
-            <Suspense
-              fallback={
-                <NavLinksFallback
-                  menuRef={menuRef}
-                  onNavigate={closeNarrowPopover}
-                />
-              }
-            >
-              <NavLinksInner
-                menuRef={menuRef}
-                onNavigate={closeNarrowPopover}
-              />
+            <Suspense fallback={<DesktopNavLinksFallback />}>
+              <DesktopNavLinksInner />
             </Suspense>
+
+            {/* Mobile Dropdown Panel anchored cleanly below header */}
+            <AnimatePresence>
+              {isMobileMenuOpen ? (
+                <motion.div
+                  key="mobile-nav-panel"
+                  id="mobile-nav-menu"
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, y: -10, scale: 0.98 }
+                  }
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, y: -10, scale: 0.98 }
+                  }
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute inset-x-4 top-[calc(100%+0.5rem)] z-[48] max-h-[calc(100dvh-6.5rem)] touch-none overflow-y-auto overscroll-contain rounded-2xl border border-black/15 bg-white p-3 shadow-2xl md:hidden"
+                >
+                  <div className="mb-2 flex items-center justify-between border-b border-black/10 px-2 pb-2">
+                    <span className="font-mono text-[10px] font-bold tracking-[0.26em] text-[#FF5A1F] uppercase">
+                      Navigation
+                    </span>
+                    <button
+                      type="button"
+                      onClick={closeMobileMenu}
+                      aria-label="Close navigation menu"
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#F2F0EB] text-[#111111] active:scale-95"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <Suspense
+                    fallback={
+                      <MobileNavLinksMarkup
+                        activeKey={null}
+                        onSelect={closeMobileMenu}
+                      />
+                    }
+                  >
+                    <MobileNavLinksInner onSelect={closeMobileMenu} />
+                  </Suspense>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
           </nav>
 
           {/* Right Utility Actions: Search, Wishlist, Account, Bag */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
-              onClick={() => setIsSearchOpen(true)}
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                setIsSearchOpen(true);
+              }}
               aria-label="Search products"
-              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-black/10 bg-white px-3 text-xs text-[#6B6B6B] shadow-sm transition-colors hover:border-[#FF5A1F] hover:text-[#111111] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] lg:px-3.5"
+              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-black/10 bg-white px-3 text-xs text-[#6B6B6B] shadow-sm transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] [@media(hover:hover)]:hover:border-[#FF5A1F] [@media(hover:hover)]:hover:text-[#111111] lg:px-3.5"
             >
               <Search className="h-4 w-4 text-[#111111]" aria-hidden="true" />
               <span className="hidden font-mono text-[11px] lg:inline">
@@ -350,8 +490,9 @@ export default function Navbar({
 
             <Link
               href="/wishlist"
+              onClick={closeMobileMenu}
               aria-label={`Wishlist, ${wishlistCount} saved items`}
-              className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-black/10 bg-white text-[#111111] shadow-sm transition-colors hover:border-[#FF5A1F] hover:text-[#FF5A1F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+              className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-black/10 bg-white text-[#111111] shadow-sm transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] [@media(hover:hover)]:hover:border-[#FF5A1F] [@media(hover:hover)]:hover:text-[#FF5A1F]"
             >
               <Heart className="h-4 w-4" aria-hidden="true" />
               {wishlistCount > 0 ? (
@@ -363,8 +504,9 @@ export default function Navbar({
 
             <Link
               href="/account"
+              onClick={closeMobileMenu}
               aria-label="Account"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-black/10 bg-white text-[#111111] shadow-sm transition-colors hover:border-[#FF5A1F] hover:text-[#FF5A1F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-black/10 bg-white text-[#111111] shadow-sm transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] [@media(hover:hover)]:hover:border-[#FF5A1F] [@media(hover:hover)]:hover:text-[#FF5A1F]"
             >
               <User className="h-4 w-4" aria-hidden="true" />
             </Link>
@@ -374,7 +516,7 @@ export default function Navbar({
               type="button"
               onClick={handleCartClick}
               aria-label={`Open bag drawer, ${totalItems} items`}
-              className="relative inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-black/10 bg-white px-3 py-2 text-xs font-semibold tracking-widest text-[#111111] uppercase shadow-sm transition-colors hover:border-[#FF3B30] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] sm:px-4"
+              className="relative inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-black/10 bg-white px-3 py-2 text-xs font-semibold tracking-widest text-[#111111] uppercase shadow-sm transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] [@media(hover:hover)]:hover:border-[#FF3B30] sm:px-4"
             >
               <ShoppingBag
                 className="h-4 w-4 text-[#111111]"
